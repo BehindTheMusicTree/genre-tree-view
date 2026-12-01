@@ -980,6 +980,59 @@ describe("usePanZoom", () => {
     unmount();
   });
 
+  it("binds the shield and wheel handling to a viewport that mounts after the hook (#451)", () => {
+    const viewportRef: { current: HTMLElement | null } = { current: null };
+    const { rerender, unmount } = renderHook(() => usePanZoom(viewportRef, undefined, noStage));
+    const viewport = document.createElement("div");
+    document.body.append(viewport);
+    viewportRef.current = viewport;
+    rerender();
+    expect(viewport.querySelector<HTMLElement>(".gtv-gesture-shield")?.hidden).toBe(true);
+    const wheel = new WheelEvent("wheel", { deltaY: -WHEEL_TICK_DELTA, ctrlKey: true, cancelable: true });
+    act(() => { viewport.dispatchEvent(wheel); });
+    expect(wheel.defaultPrevented).toBe(true);
+    unmount();
+    expect(viewport.querySelector(".gtv-gesture-shield")).toBeNull();
+    viewport.remove();
+  });
+
+  it("applies a restore queued before the viewport mounted once it attaches (#451)", () => {
+    const viewport = document.createElement("div");
+    viewport.getBoundingClientRect = () => ({ left: 0, top: 0, width: 1000, height: 800 }) as DOMRect;
+    const content = document.createElement("div");
+    content.getBoundingClientRect = () => ({ left: 0, top: 0, right: 2000, bottom: 1600, width: 2000, height: 1600 }) as DOMRect;
+    const viewportRef: { current: HTMLElement | null } = { current: null };
+    const { result, rerender } = renderHook(() => usePanZoom(viewportRef, undefined, noStage, {
+      frameKey: "home", selectedNodeId: "a",
+      viewportRestore: { revision: 1, viewport: { x: 20, y: 30, zoom: 2 } },
+    }));
+    viewportRef.current = viewport;
+    rerender();
+    act(() => { expect(result.current.fitToFrame([content], { silent: true })).toBe(true); });
+    expect(result.current.zoomScale).toBe(2);
+  });
+
+  it("rebinds the viewport subscriptions when the viewport element is swapped (#451)", () => {
+    const first = document.createElement("div");
+    const second = document.createElement("div");
+    document.body.append(first, second);
+    const viewportRef: { current: HTMLElement | null } = { current: first };
+    const { rerender, unmount } = renderHook(() => usePanZoom(viewportRef, undefined, noStage));
+    viewportRef.current = second;
+    rerender();
+    expect(first.querySelector(".gtv-gesture-shield")).toBeNull();
+    expect(second.querySelector(".gtv-gesture-shield")).not.toBeNull();
+    const stale = new WheelEvent("wheel", { deltaY: -WHEEL_TICK_DELTA, ctrlKey: true, cancelable: true });
+    first.dispatchEvent(stale);
+    expect(stale.defaultPrevented).toBe(false);
+    const live = new WheelEvent("wheel", { deltaY: -WHEEL_TICK_DELTA, ctrlKey: true, cancelable: true });
+    act(() => { second.dispatchEvent(live); });
+    expect(live.defaultPrevented).toBe(true);
+    unmount();
+    first.remove();
+    second.remove();
+  });
+
   it.each(["gtv-toolbar", "gtv-wheel-floating-controls", "gtv-zoom-controls"])("preserves controls nested in a node: %s", async (className) => {
     const viewport = document.createElement("div");
     const node = document.createElement("div");
