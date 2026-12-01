@@ -1,5 +1,5 @@
 import type { Box } from "@behindthemusictree/ui";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import {
   CENTER_ON_ELEMENT_DURATION_MS,
@@ -23,6 +23,10 @@ import {
   viewportToView,
 } from "./zoom-pan";
 import type { GenreTreeViewport, ObscuredInset, WheelZoomMode } from "./types";
+
+// The stage stays on its own compositor layer for its whole life: promoting it per gesture made
+// Chrome create and fully rasterize a fresh layer before the first moving frame (#444).
+const STAGE_COMPOSITED_CLASS = "gtv-stage--composited";
 
 export interface UsePanZoomOptions {
   defaultViewport?: GenreTreeViewport;
@@ -117,6 +121,21 @@ export function usePanZoom(
   const settleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const stageAnimationRef = useRef<Animation | null>(null);
   const gestureShieldRef = useRef<HTMLDivElement | null>(null);
+  // Scale the composited stage was last rasterized at, and the pending frame that re-promotes it.
+  const rasterScaleRef = useRef<number | null>(null);
+  const rasterFrameRef = useRef<number | null>(null);
+  // Idempotent on purpose: a caller may pass a new ref object every render.
+  useLayoutEffect(() => {
+    rasterScaleRef.current ??= viewRef.current.k;
+    if (rasterFrameRef.current === null) stageRef.current?.classList.add(STAGE_COMPOSITED_CLASS);
+  }, [stageRef]);
+  useEffect(
+    () => () => {
+      if (rasterFrameRef.current !== null) cancelAnimationFrame(rasterFrameRef.current);
+      rasterFrameRef.current = null;
+    },
+    [],
+  );
   useEffect(() => {
     const viewport = viewportRef.current;
     if (!viewport) return;
@@ -176,7 +195,11 @@ export function usePanZoom(
     notifyView();
     const { x, y, k } = viewRef.current;
     const transform = `translate(${x}px, ${y}px) scale(${k})`;
-    if (!stage.classList.contains("gtv-stage--moving")) stage.classList.add("gtv-stage--moving");
+    if (rasterFrameRef.current !== null) {
+      cancelAnimationFrame(rasterFrameRef.current);
+      rasterFrameRef.current = null;
+    }
+    if (!stage.classList.contains(STAGE_COMPOSITED_CLASS)) stage.classList.add(STAGE_COMPOSITED_CLASS);
     if (gestureShieldRef.current?.hidden) gestureShieldRef.current.hidden = false;
     // Mid-gesture frames go through a held Web Animation rather than style.transform: Chrome
     // re-layerizes every paint chunk of the stage (~8ms per frame on the full pop/core tree) on an
@@ -203,7 +226,21 @@ export function usePanZoom(
     const stage = stageRef.current;
     if (stage) {
       stage.style.transform = `translate(${x}px, ${y}px) scale(${k})`;
-      stage.classList.remove("gtv-stage--moving");
+      // A will-change layer keeps the scale of its last raster, so a zoom would stay blurry: drop the
+      // promotion for one frame to repaint at the new scale, then re-promote. A pure pan skips this.
+      if (k !== rasterScaleRef.current) {
+        rasterScaleRef.current = k;
+        stage.classList.remove(STAGE_COMPOSITED_CLASS);
+        if (rasterFrameRef.current !== null) cancelAnimationFrame(rasterFrameRef.current);
+        // Two frames: a callback queued outside a frame runs before the next style/paint, so a single
+        // rAF would restore the class before the browser ever rendered the unpromoted stage.
+        rasterFrameRef.current = requestAnimationFrame(() => {
+          rasterFrameRef.current = requestAnimationFrame(() => {
+            rasterFrameRef.current = null;
+            stage.classList.add(STAGE_COMPOSITED_CLASS);
+          });
+        });
+      }
     }
     if (gestureShieldRef.current) gestureShieldRef.current.hidden = true;
     stageAnimationRef.current?.cancel();
@@ -237,7 +274,7 @@ export function usePanZoom(
       });
     }
     // Drag/pinch commit on pointerup: an idle commit mid-drag (a pause while aiming) would re-render,
-    // relayout labels and toggle gtv-stage--moving, restyling every node twice.
+    // and relayout labels.
     if (activePointersRef.current.size > 0) return;
     if (settleTimerRef.current !== null) clearTimeout(settleTimerRef.current);
     settleTimerRef.current = setTimeout(commitView, PAN_ZOOM_SETTLE_MS);

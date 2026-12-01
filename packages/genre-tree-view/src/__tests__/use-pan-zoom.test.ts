@@ -894,7 +894,7 @@ describe("usePanZoom", () => {
     const restored = liveView(stage);
     expect(restored).toEqual({ panX: 210, panY: 140, zoomScale: 2 });
     expect(captured.size).toBe(0);
-    expect(stage.classList.contains("gtv-stage--moving")).toBe(false);
+    await waitFor(() => expect(stage.classList.contains("gtv-stage--composited")).toBe(true));
     act(() => {
       window.dispatchEvent(new PointerEvent("pointermove", { pointerId: 1, clientX: 200, clientY: 100 }));
       window.dispatchEvent(new PointerEvent("pointerup", { pointerId: 1 }));
@@ -960,7 +960,7 @@ describe("usePanZoom", () => {
     await nextFrame();
     expect(liveView(stage).panX).toBe(20);
     act(() => { viewport.dispatchEvent(new PointerEvent(type, { pointerId: 1, bubbles: true })); });
-    expect(stage.classList.contains("gtv-stage--moving")).toBe(false);
+    await waitFor(() => expect(stage.classList.contains("gtv-stage--composited")).toBe(true));
     expect(viewport.querySelector<HTMLElement>(".gtv-gesture-shield")?.hidden).toBe(true);
     act(() => { window.dispatchEvent(new PointerEvent("pointermove", { pointerId: 1, clientX: 160, clientY: 100 })); });
     await nextFrame();
@@ -1133,7 +1133,7 @@ describe("usePanZoom", () => {
       window.dispatchEvent(new PointerEvent("pointerup", { pointerId: 1 }));
     });
     await waitFor(() => expect(result.current.zoomScale).toBe(2));
-    expect(stage.classList.contains("gtv-stage--moving")).toBe(false);
+    await waitFor(() => expect(stage.classList.contains("gtv-stage--composited")).toBe(true));
     expect(viewport.querySelector<HTMLElement>(".gtv-gesture-shield")?.hidden).toBe(true);
     // Element's center (140, 220) at scale 2 must land exactly on the viewport's center (600, 375).
     expect(result.current.panX + 140 * 2).toBeCloseTo(600);

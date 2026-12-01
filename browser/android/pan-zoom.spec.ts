@@ -100,7 +100,7 @@ test("pinch continues with one finger; cancellation permits the next gesture", a
   expect((await matrix(page)).k).toBeCloseTo(one.k);
   await touch(cdp, "touchCancel", []);
   await expect(page.locator(".gtv-gesture-shield")).toBeHidden();
-  await expect(page.locator(".gtv-stage--moving")).toHaveCount(0);
+  await expect(page.locator(".gtv-stage--composited")).toHaveCount(1);
   const cancelled = await stable(page);
   await drag(page, cdp, await background(page));
   await touch(cdp, "touchEnd", []);

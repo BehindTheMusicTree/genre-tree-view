@@ -1381,8 +1381,9 @@ nav.gtv-wheel-breadcrumb {
   }
 }
 
-/* Promote the moving stage without changing any descendant styles. */
-.gtv-stage--moving {
+/* Keep the pan/zoom stage on its own compositor layer for its whole life so a gesture never creates
+   (and fully rasterizes) a fresh layer; see use-pan-zoom.ts. */
+.gtv-stage--composited {
   will-change: transform;
 }
 
