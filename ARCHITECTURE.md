@@ -197,7 +197,7 @@ pnpm workspace with two members:
   (including wheel input), below floating controls; it is hidden on commit and removed on unmount.
   Starting and ending input never changes `pointer-events` on the stage's descendants.
   The stage stays on its own compositor layer (`gtv-stage--composited`, `will-change: transform`)
-  from mount, so a gesture only moves an existing layer instead of rasterizing a fresh one before
+  from the first commit where it is attached (even when it mounts after the hook, #448), so a gesture only moves an existing layer instead of rasterizing a fresh one before
   its first frame (#444). A commit that changes the scale drops the promotion for one frame so the
   layer re-rasters sharp at the new scale; a pure pan never re-rasters.
 - **Wheel/touch capture**: `GenreTreeProps.wheelZoom` (`"always"` default | `"modifier"`) is passed
