@@ -3,6 +3,13 @@
 All notable changes to `@behindthemusictree/genre-tree-view` are documented here.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [10.0.7](https://github.com/BehindTheMusicTree/genre-tree-view/compare/v10.0.6...v10.0.7) (2026-12-01)
+
+
+### Bug Fixes
+
+* promote the stage when it mounts after the pan/zoom hook ([#448](https://github.com/BehindTheMusicTree/genre-tree-view/issues/448)) ([#449](https://github.com/BehindTheMusicTree/genre-tree-view/issues/449)) ([40792d2](https://github.com/BehindTheMusicTree/genre-tree-view/commit/40792d21274e3fb810f933de892ba4f76498176e))
+
 ## [10.0.6](https://github.com/BehindTheMusicTree/genre-tree-view/compare/v10.0.5...v10.0.6) (2026-12-01)
 
 
