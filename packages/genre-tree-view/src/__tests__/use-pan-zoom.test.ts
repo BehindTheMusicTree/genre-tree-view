@@ -980,7 +980,7 @@ describe("usePanZoom", () => {
     unmount();
   });
 
-  it.each(["gtv-toolbar", "gtv-wheel-floating-controls", "gtv-zoom-controls"])("preserves controls nested in a node: %s",async (className) => {
+  it.each(["gtv-toolbar", "gtv-wheel-floating-controls", "gtv-zoom-controls"])("preserves controls nested in a node: %s", async (className) => {
     const viewport = document.createElement("div");
     const node = document.createElement("div");
     node.className = "node";
