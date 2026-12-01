@@ -232,9 +232,13 @@ export function usePanZoom(
         rasterScaleRef.current = k;
         stage.classList.remove(STAGE_COMPOSITED_CLASS);
         if (rasterFrameRef.current !== null) cancelAnimationFrame(rasterFrameRef.current);
+        // Two frames: a callback queued outside a frame runs before the next style/paint, so a single
+        // rAF would restore the class before the browser ever rendered the unpromoted stage.
         rasterFrameRef.current = requestAnimationFrame(() => {
-          rasterFrameRef.current = null;
-          stage.classList.add(STAGE_COMPOSITED_CLASS);
+          rasterFrameRef.current = requestAnimationFrame(() => {
+            rasterFrameRef.current = null;
+            stage.classList.add(STAGE_COMPOSITED_CLASS);
+          });
         });
       }
     }

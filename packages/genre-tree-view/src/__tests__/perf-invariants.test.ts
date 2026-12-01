@@ -195,6 +195,9 @@ describe("pan/zoom performance invariants", () => {
     zoomAndSettle(viewport);
     expect(result.current.zoomScale).not.toBe(1);
     expect(stage.classList.contains("gtv-stage--composited")).toBe(false);
+    // First frame: the unpromoted stage is rendered; only the second one re-promotes it.
+    act(() => frames.splice(0).forEach((cb) => cb(0)));
+    expect(stage.classList.contains("gtv-stage--composited")).toBe(false);
     act(() => frames.splice(0).forEach((cb) => cb(0)));
     expect(stage.classList.contains("gtv-stage--composited")).toBe(true);
 
