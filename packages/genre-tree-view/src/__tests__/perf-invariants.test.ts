@@ -92,13 +92,13 @@ describe("pan/zoom performance invariants", () => {
       vi.advanceTimersByTime(PAN_ZOOM_SETTLE_MS * 5);
     });
     expect(getRenders()).toBe(rendersBeforeDrag);
-    expect(stage.classList.contains("gtv-stage--moving")).toBe(true);
+    expect(stage.classList.contains("gtv-stage--composited")).toBe(true);
 
     act(() => {
       window.dispatchEvent(new PointerEvent("pointerup", { pointerId: 1 }));
     });
     expect(result.current.panX).toBe(10);
-    expect(stage.classList.contains("gtv-stage--moving")).toBe(false);
+    expect(stage.classList.contains("gtv-stage--composited")).toBe(true);
     cleanup();
   });
 
@@ -159,20 +159,81 @@ describe("pan/zoom performance invariants", () => {
     cleanup();
   });
 
-  it("marks the stage as moving during a gesture and clears it when the gesture settles", () => {
+  it("keeps the stage composited across a pan and leaves it untouched on commit", () => {
     const { viewport, stage, result, cleanup } = setup();
     act(() => down(result, viewport));
 
     window.dispatchEvent(new PointerEvent("pointermove", { pointerId: 1, clientX: 120, clientY: 100 }));
     frames.splice(0).forEach((cb) => cb(0));
-    expect(stage.classList.contains("gtv-stage--moving")).toBe(true);
+    expect(stage.classList.contains("gtv-stage--composited")).toBe(true);
 
     act(() => {
       window.dispatchEvent(new PointerEvent("pointerup", { pointerId: 1 }));
     });
-    expect(stage.classList.contains("gtv-stage--moving")).toBe(false);
+    expect(stage.classList.contains("gtv-stage--composited")).toBe(true);
     expect(stage.style.transform).toBe("translate(20px, 0px) scale(1)");
+    expect(frames).toHaveLength(0);
     cleanup();
+  });
+
+  it("composites the stage from mount, before any gesture", () => {
+    const { stage, cleanup } = setup();
+    expect(stage.classList.contains("gtv-stage--composited")).toBe(true);
+    cleanup();
+  });
+
+  const zoomAndSettle = (viewport: HTMLElement) => {
+    act(() => {
+      viewport.dispatchEvent(new WheelEvent("wheel", { deltaY: -100, clientX: 500, clientY: 500, ctrlKey: true, cancelable: true }));
+      frames.splice(0).forEach((cb) => cb(0));
+      vi.advanceTimersByTime(PAN_ZOOM_SETTLE_MS);
+    });
+  };
+
+  it("re-rasters once at the new scale after a zoom commit, and not after a same-scale commit", () => {
+    const { viewport, stage, result, cleanup } = setup();
+    zoomAndSettle(viewport);
+    expect(result.current.zoomScale).not.toBe(1);
+    expect(stage.classList.contains("gtv-stage--composited")).toBe(false);
+    act(() => frames.splice(0).forEach((cb) => cb(0)));
+    expect(stage.classList.contains("gtv-stage--composited")).toBe(true);
+
+    act(() => down(result, viewport));
+    window.dispatchEvent(new PointerEvent("pointermove", { pointerId: 1, clientX: 120, clientY: 100 }));
+    frames.splice(0).forEach((cb) => cb(0));
+    act(() => { window.dispatchEvent(new PointerEvent("pointerup", { pointerId: 1 })); });
+    expect(stage.classList.contains("gtv-stage--composited")).toBe(true);
+    expect(frames).toHaveLength(0);
+    cleanup();
+  });
+
+  it("re-promotes at once when a gesture starts during the re-raster frame", () => {
+    const cancel = vi.fn();
+    vi.stubGlobal("cancelAnimationFrame", cancel);
+    const { viewport, stage, result, cleanup } = setup();
+    zoomAndSettle(viewport);
+    expect(stage.classList.contains("gtv-stage--composited")).toBe(false);
+    const pending = frames.length;
+    expect(pending).toBe(1);
+
+    act(() => down(result, viewport));
+    window.dispatchEvent(new PointerEvent("pointermove", { pointerId: 1, clientX: 120, clientY: 100 }));
+    expect(frames).toHaveLength(pending + 1);
+    // Run only the gesture frame: the stubbed cancelAnimationFrame leaves the re-raster callback queued.
+    frames.pop()!(0);
+    expect(cancel).toHaveBeenCalledWith(pending);
+    expect(stage.classList.contains("gtv-stage--composited")).toBe(true);
+    cleanup();
+  });
+
+  it("cancels a pending re-raster on unmount", () => {
+    const cancel = vi.fn();
+    vi.stubGlobal("cancelAnimationFrame", cancel);
+    const { viewport, cleanup } = setup();
+    zoomAndSettle(viewport);
+    expect(frames).toHaveLength(1);
+    cleanup();
+    expect(cancel).toHaveBeenCalledWith(1);
   });
 
   it("captures a moving touch on the viewport, shields hover, and restores hit testing on cancel", () => {
@@ -191,10 +252,10 @@ describe("pan/zoom performance invariants", () => {
     }
     expect(viewport.setPointerCapture).toHaveBeenCalledExactlyOnceWith(1);
     expect(shield.hidden).toBe(false);
-    expect(stage.classList.contains("gtv-stage--moving")).toBe(true);
+    expect(stage.classList.contains("gtv-stage--composited")).toBe(true);
     act(() => { window.dispatchEvent(new PointerEvent("pointercancel", { pointerId: 1, pointerType: "touch" })); });
     expect(result.current.panX).toBe(30);
-    expect(stage.classList.contains("gtv-stage--moving")).toBe(false);
+    expect(stage.classList.contains("gtv-stage--composited")).toBe(true);
     expect(viewport.querySelector<HTMLElement>(".gtv-gesture-shield")!.hidden).toBe(true);
     cleanup();
     expect(viewport.querySelector(".gtv-gesture-shield")).toBeNull();

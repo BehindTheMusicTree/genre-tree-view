@@ -37,13 +37,13 @@ test("real drag preserves its transform through a pause and commits on release",
   phases.moving = await metrics();
   await page.waitForTimeout(500);
   expect(await matrix(page)).toEqual(moved);
-  await expect(page.locator(".gtv-stage--moving")).toHaveCount(1);
+  await expect(page.locator(".gtv-stage--composited")).toHaveCount(1);
   phases.pause = await metrics();
   expect(await page.locator(".node:hover, .gtv-wheel-chip:hover").count()).toBe(0);
   if (isMobile) await touch(cdp, "touchEnd", []);
   else await page.mouse.up();
   await frame(page);
-  await expect(page.locator(".gtv-stage--moving")).toHaveCount(0);
+  await expect(page.locator(".gtv-stage--composited")).toHaveCount(1);
   expect(await matrix(page)).toEqual(moved);
   phases.release = await metrics();
   await page.waitForTimeout(700);
@@ -125,7 +125,7 @@ test("pinch starting on content captures both fingers and cancellation ends the 
   // Content-start pinch resumes as a pan when one finger remains.
   expect(await matrix(page)).not.toEqual(oneFinger);
   await touch(cdp, "touchCancel", []);
-  await expect(page.locator(".gtv-stage--moving")).toHaveCount(0);
+  await expect(page.locator(".gtv-stage--composited")).toHaveCount(1);
   await expect(page.locator(".gtv-gesture-shield")).toBeHidden();
   await page.waitForTimeout(500);
   expect(new URL(page.url()).searchParams.get("genre")).toBeNull();

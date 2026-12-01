@@ -196,6 +196,10 @@ pnpm workspace with two members:
   their normal targets. A single viewport-sized sibling shield blocks tree hover during gestures
   (including wheel input), below floating controls; it is hidden on commit and removed on unmount.
   Starting and ending input never changes `pointer-events` on the stage's descendants.
+  The stage stays on its own compositor layer (`gtv-stage--composited`, `will-change: transform`)
+  from mount, so a gesture only moves an existing layer instead of rasterizing a fresh one before
+  its first frame (#444). A commit that changes the scale drops the promotion for one frame so the
+  layer re-rasters sharp at the new scale; a pure pan never re-rasters.
 - **Wheel/touch capture**: `GenreTreeProps.wheelZoom` (`"always"` default | `"modifier"`) is passed
   to `usePanZoom`. In `"always"` mode any wheel over the viewport zooms at the cursor (drag pans).
   In `"modifier"` mode (for trees stacked in a scrolling page): a vertical-dominant
