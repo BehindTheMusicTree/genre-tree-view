@@ -3,18 +3,21 @@ import { expect, test } from "@playwright/test";
 import { viewportSelector, matrix } from "./gesture-geometry";
 import { traceFirstDragFrame } from "./trace";
 
-test.beforeEach(async ({ page, isMobile }) => {
+test.beforeEach(async ({ page, context, isMobile }) => {
   test.skip(isMobile, "mouse drag only");
   await page.goto("/");
   await page.locator(viewportSelector).scrollIntoViewIfNeeded();
   await expect(page.locator(".gtv-node-dot").first()).toBeAttached();
   await expect.poll(async () => (await matrix(page)).k).toBeGreaterThan(0);
   await page.waitForTimeout(1500);
+  // The first traced drag of a browser pays a cold-start cost (GPU pipeline setup) unrelated to #444.
+  await traceFirstDragFrame(page, context);
 });
 
 // Cause (#444): a fresh compositing layer at gesture start forces a raster before the first frame.
 test("starting a drag does not re-raster the stage", async ({ page, context }) => {
-  const { rasterMs } = await traceFirstDragFrame(page, context);
+  const { rasterMs, rasterTasks } = await traceFirstDragFrame(page, context);
+  expect(rasterTasks).toBeLessThanOrEqual(2);
   expect(rasterMs).toBeLessThan(2);
 });
 
@@ -24,7 +27,8 @@ test("a drag after a zoom does not re-raster the stage", async ({ page, context 
   await page.locator(viewportSelector).getByRole("button", { name: "Zoom in", exact: true }).click();
   await expect.poll(async () => (await matrix(page)).k).toBeGreaterThan(before);
   await page.waitForTimeout(1500);
-  const { rasterMs } = await traceFirstDragFrame(page, context);
+  const { rasterMs, rasterTasks } = await traceFirstDragFrame(page, context);
+  expect(rasterTasks).toBeLessThanOrEqual(2);
   expect(rasterMs).toBeLessThan(2);
 });
 

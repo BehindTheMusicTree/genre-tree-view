@@ -9,6 +9,8 @@ export interface DragTrace {
   firstDragLatency: number;
   /** Raster work started while that first event was in flight, in ms. */
   rasterMs: number;
+  /** Raster tasks started while that first event was in flight (a fresh stage layer needs one per tile). */
+  rasterTasks: number;
 }
 
 const marker = "gtv-drag-start";
@@ -51,8 +53,7 @@ export async function traceFirstDragFrame(page: Page, context: BrowserContext): 
     else if (event.ph === "e" && open.has(key)) { first = { begin: open.get(key)!.ts, end: event.ts }; break; }
   }
   if (!first) throw new Error("No completed MOUSE_DRAGGED EventLatency in trace");
-  const rasterUs = events
-    .filter((event) => event.name === "RasterTask" && event.ts >= start && event.ts <= first.end)
-    .reduce((total, event) => total + (event.dur ?? 0), 0);
-  return { firstDragLatency: (first.end - first.begin) / 1000, rasterMs: rasterUs / 1000 };
+  const rasters = events.filter((event) => event.name === "RasterTask" && event.ts >= start && event.ts <= first.end);
+  const rasterUs = rasters.reduce((total, event) => total + (event.dur ?? 0), 0);
+  return { firstDragLatency: (first.end - first.begin) / 1000, rasterMs: rasterUs / 1000, rasterTasks: rasters.length };
 }
