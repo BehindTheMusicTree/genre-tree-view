@@ -200,6 +200,9 @@ pnpm workspace with two members:
   from the first commit where it is attached (even when it mounts after the hook, #448), so a gesture only moves an existing layer instead of rasterizing a fresh one before
   its first frame (#444). A commit that changes the scale drops the promotion for one frame so the
   layer re-rasters sharp at the new scale; a pure pan never re-rasters.
+  The viewport behaves the same way (#451): the hook mirrors the attached viewport element into
+  state, so the shield, wheel/touch listeners, resize observer and click suppression bind to a
+  viewport that mounts after the hook and rebind if the element is swapped.
 - **Wheel/touch capture**: `GenreTreeProps.wheelZoom` (`"always"` default | `"modifier"`) is passed
   to `usePanZoom`. In `"always"` mode any wheel over the viewport zooms at the cursor (drag pans).
   In `"modifier"` mode (for trees stacked in a scrolling page): a vertical-dominant

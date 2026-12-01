@@ -99,6 +99,9 @@ export interface UsePanZoomResult {
  * pans X), one-finger touch scrolls the page vertically (`touchAction: "pan-y"`) instead of
  * panning the tree, and a two-finger touch pinch zooms the tree.
  *
+ * The viewport may attach after the first render (e.g. behind a loading state): its subscriptions
+ * bind at the host's next commit, and rebind if the element is swapped.
+ *
  * `stageRef` is the element `transform` is applied to. During a gesture the hook writes the
  * transform to it directly, once per frame, and commits `panX`/`panY`/`zoomScale` state (and so
  * re-renders) only when the gesture settles.
@@ -112,6 +115,15 @@ export function usePanZoom(
   const [panX, setPanX] = useState(0);
   const [panY, setPanY] = useState(0);
   const [zoomScale, setZoomScale] = useState(1);
+  // A ref object keeps its identity when `.current` attaches, so effects keyed on it would miss a
+  // viewport that mounts after the hook. Mirror the attached element into state and key the
+  // viewport subscriptions on it instead; it also rebinds them when the element is swapped.
+  const [viewportElement, setViewportElement] = useState<HTMLElement | null>(null);
+  // No dependency list on purpose (like the stage promotion below): it must see a late `.current`.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => {
+    if (viewportRef.current !== viewportElement) setViewportElement(viewportRef.current);
+  });
 
   // Source of truth for pan/zoom while a gesture is in flight; the state above only catches up in
   // commitView, so a burst of wheel/pointer events costs one DOM write per frame, not one React
@@ -142,7 +154,7 @@ export function usePanZoom(
     [],
   );
   useEffect(() => {
-    const viewport = viewportRef.current;
+    const viewport = viewportElement;
     if (!viewport) return;
     // A single sibling intercepts hover during wheel input without restyling the tree's descendants.
     const shield = document.createElement("div");
@@ -155,7 +167,7 @@ export function usePanZoom(
       shield.remove();
       gestureShieldRef.current = null;
     };
-  }, [viewportRef]);
+  }, [viewportElement]);
   const defaultViewportRef = useRef(options.defaultViewport);
   const operationRef = useRef(0);
   const restoredSelectionRef = useRef<string | null | undefined>(undefined);
@@ -456,7 +468,7 @@ export function usePanZoom(
   const viewportSizeRef = useRef<{ width: number; height: number } | null>(null);
   const [viewportSize, setViewportSize] = useState<{ width: number; height: number } | null>(null);
   useEffect(() => {
-    const viewport = viewportRef.current;
+    const viewport = viewportElement;
     if (!viewport) return;
 
     const observer = new ResizeObserver((entries) => {
@@ -483,7 +495,7 @@ export function usePanZoom(
     });
     observer.observe(viewport);
     return () => observer.disconnect();
-  }, [viewportRef, clampPanAxis, commitView]);
+  }, [viewportElement, clampPanAxis, commitView]);
 
   // Non-passive + attached directly to the DOM node (rather than React's onWheel) because
   // React's wheel handler is passive by default, which silently drops preventDefault() — and
@@ -492,7 +504,7 @@ export function usePanZoom(
   // of re-subscribing on every scale change, which previously tore down and rebuilt this listener
   // on every single wheel tick during a continuous trackpad gesture.
   useEffect(() => {
-    const viewport = viewportRef.current;
+    const viewport = viewportElement;
     if (!viewport) {
       return;
     }
@@ -532,7 +544,7 @@ export function usePanZoom(
 
     viewport.addEventListener("wheel", handleWheel, { passive: false });
     return () => viewport.removeEventListener("wheel", handleWheel);
-  }, [animateZoomTo, zoomAtPoint, viewportRef, clampPanAxis, scheduleFrame, wheelZoom]);
+  }, [animateZoomTo, zoomAtPoint, viewportElement, clampPanAxis, scheduleFrame, wheelZoom]);
 
   // Under "pan-y" the browser may claim a two-finger pinch whose fingers drift vertically as a page
   // scroll (firing pointercancel and killing the pinch). Cancelling touchmove once a second finger
@@ -540,14 +552,14 @@ export function usePanZoom(
   // cooperative-gesture split Google Maps uses for embedded maps. Non-passive for the same reason
   // as the wheel listener above.
   useEffect(() => {
-    const viewport = viewportRef.current;
+    const viewport = viewportElement;
     if (!viewport || wheelZoom !== "modifier") return;
     const handleTouchMove = (event: TouchEvent) => {
       if (event.touches.length >= 2) event.preventDefault();
     };
     viewport.addEventListener("touchmove", handleTouchMove, { passive: false });
     return () => viewport.removeEventListener("touchmove", handleTouchMove);
-  }, [viewportRef, wheelZoom]);
+  }, [viewportElement, wheelZoom]);
 
   // Fallback for input that never reaches the wheel handler above — e.g. a trackpad/OS/browser
   // combination that doesn't translate a pinch gesture into a ctrlKey wheel event at all.
@@ -826,7 +838,7 @@ export function usePanZoom(
   const gestureMovedRef = useRef(false);
   const suppressActivationRef = useRef(false);
   useEffect(() => {
-    const viewport = viewportRef.current;
+    const viewport = viewportElement;
     if (!viewport) return;
     const suppress = (event: MouseEvent) => {
       if (!suppressActivationRef.current || event.detail === 0) return;
@@ -839,7 +851,7 @@ export function usePanZoom(
       viewport.removeEventListener("click", suppress, true);
       viewport.removeEventListener("dblclick", suppress, true);
     };
-  }, [viewportRef]);
+  }, [viewportElement]);
 
   // handlePointerDown/handlePointerMove/handlePointerUp are registered as window listeners via
   // referentially-stable wrappers (see stablePointerMove/stablePointerUp below), so they can't just
@@ -1027,7 +1039,6 @@ export function usePanZoom(
   useEffect(() => {
     if (restoreRevision === restoredRevisionRef.current || restoreRevision === undefined || restoreX === undefined || restoreY === undefined || restoreZoom === undefined) return;
     if (!Number.isFinite(restoreX) || !Number.isFinite(restoreY) || !Number.isFinite(restoreZoom) || restoreZoom <= 0) return;
-    const viewportElement = viewportRef.current;
     if (!viewportElement) return;
     restoredRevisionRef.current = restoreRevision;
     const operation = ++operationRef.current;
@@ -1062,7 +1073,7 @@ export function usePanZoom(
     };
     if (measuredFrameRef.current === options.frameKey) retryFrameRef.current();
 
-  }, [restoreRevision, restoreX, restoreY, restoreZoom, options.frameKey, options.selectedNodeId, viewportRef, commitView, stablePointerMove, stablePointerUp, releasePointers, stageRef, stableLostCapture]);
+  }, [restoreRevision, restoreX, restoreY, restoreZoom, options.frameKey, options.selectedNodeId, viewportElement, commitView, stablePointerMove, stablePointerUp, releasePointers, stageRef, stableLostCapture]);
 
   // Covers the case handlePointerUp's own cleanup can't: the component unmounting mid-gesture
   // (route change, conditional render) before every pointer has lifted, which would otherwise
