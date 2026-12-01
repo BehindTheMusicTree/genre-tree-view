@@ -9,6 +9,10 @@ export default defineConfig({
   projects: [
     { name: "chromium-touch", use: { ...devices["Pixel 5"] } },
     { name: "chromium-desktop", use: { browserName: "chromium" } },
+    // Full Chromium (not the headless shell) rasterizes on a real GPU; only hosts with one opt in (macOS CI job).
+    ...(process.env.GTV_GPU_TESTS === "1"
+      ? [{ name: "chromium-gpu", testMatch: /drag-latency/, use: { browserName: "chromium", channel: "chromium" } }]
+      : []),
   ],
   webServer: {
     command: "pnpm --filter genre-tree-view-playground exec vite preview --host 127.0.0.1 --port 4173 --strictPort",
