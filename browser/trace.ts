@@ -2,7 +2,7 @@ import type { BrowserContext, Page } from "@playwright/test";
 
 import { background, frame } from "./gesture-geometry";
 
-interface TraceEvent { name: string; ph: string; ts: number; dur?: number; id?: string; id2?: { local?: string }; args?: { data?: { message?: string; event_type?: string }; event_latency?: { event_type?: string } } }
+interface TraceEvent { name: string; ph: string; ts: number; dur?: number; id?: string; id2?: { local?: string }; args?: Record<string, unknown> & { data?: { message?: string; event_type?: string }; event_latency?: { event_type?: string } } }
 
 export interface DragTrace {
   /** Latency of the first MOUSE_DRAGGED event of the gesture, in ms. */
@@ -54,5 +54,30 @@ export async function traceFirstDragFrame(page: Page, context: BrowserContext): 
   const rasterUs = events
     .filter((event) => event.name === "RasterTask" && event.ts >= start && event.ts <= first.end)
     .reduce((total, event) => total + (event.dur ?? 0), 0);
+  const inFlight = events.filter((event) => event.ts >= start && event.ts <= first.end && event.ph === "X");
+  const byName = new Map<string, { n: number; ms: number }>();
+  for (const event of inFlight) {
+    const entry = byName.get(event.name) ?? { n: 0, ms: 0 };
+    entry.n += 1;
+    entry.ms += (event.dur ?? 0) / 1000;
+    byName.set(event.name, entry);
+  }
+  const top = [...byName.entries()].sort((a, b) => b[1].ms - a[1].ms).slice(0, 15);
+  const rasters = inFlight
+    .filter((event) => event.name === "RasterTask")
+    .map((event) => ({ at: (event.ts - start) / 1000, ms: (event.dur ?? 0) / 1000, args: event.args }));
+  const laterRasterMs = events
+    .filter((event) => event.name === "RasterTask" && event.ts > first.end)
+    .reduce((total, event) => total + (event.dur ?? 0), 0) / 1000;
+  console.log("GTV_DIAG " + JSON.stringify({
+    url: page.url(),
+    firstDragLatency: (first.end - first.begin) / 1000,
+    rasterMs: rasterUs / 1000,
+    dragBeginAt: (first.begin - start) / 1000,
+    dragEndAt: (first.end - start) / 1000,
+    laterRasterMs,
+    rasters,
+    top,
+  }));
   return { firstDragLatency: (first.end - first.begin) / 1000, rasterMs: rasterUs / 1000 };
 }
