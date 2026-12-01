@@ -1039,7 +1039,9 @@ export function usePanZoom(
   useEffect(() => {
     if (restoreRevision === restoredRevisionRef.current || restoreRevision === undefined || restoreX === undefined || restoreY === undefined || restoreZoom === undefined) return;
     if (!Number.isFinite(restoreX) || !Number.isFinite(restoreY) || !Number.isFinite(restoreZoom) || restoreZoom <= 0) return;
-    if (!viewportElement) return;
+    // Read at run time so a viewport attached at first commit queues the restore before the
+    // renderers' first fit; `viewportElement` stays a dependency so a late attach re-runs it.
+    if (!viewportRef.current) return;
     restoredRevisionRef.current = restoreRevision;
     const operation = ++operationRef.current;
     // Stop the previous interaction immediately, even while the viewport is hidden.
@@ -1073,7 +1075,7 @@ export function usePanZoom(
     };
     if (measuredFrameRef.current === options.frameKey) retryFrameRef.current();
 
-  }, [restoreRevision, restoreX, restoreY, restoreZoom, options.frameKey, options.selectedNodeId, viewportElement, commitView, stablePointerMove, stablePointerUp, releasePointers, stageRef, stableLostCapture]);
+  }, [restoreRevision, restoreX, restoreY, restoreZoom, options.frameKey, options.selectedNodeId, viewportRef, viewportElement, commitView, stablePointerMove, stablePointerUp, releasePointers, stageRef, stableLostCapture]);
 
   // Covers the case handlePointerUp's own cleanup can't: the component unmounting mid-gesture
   // (route change, conditional render) before every pointer has lifted, which would otherwise

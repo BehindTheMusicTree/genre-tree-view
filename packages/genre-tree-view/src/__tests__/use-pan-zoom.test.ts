@@ -996,6 +996,22 @@ describe("usePanZoom", () => {
     viewport.remove();
   });
 
+  it("applies a restore queued before the viewport mounted once it attaches (#451)", () => {
+    const viewport = document.createElement("div");
+    viewport.getBoundingClientRect = () => ({ left: 0, top: 0, width: 1000, height: 800 }) as DOMRect;
+    const content = document.createElement("div");
+    content.getBoundingClientRect = () => ({ left: 0, top: 0, right: 2000, bottom: 1600, width: 2000, height: 1600 }) as DOMRect;
+    const viewportRef: { current: HTMLElement | null } = { current: null };
+    const { result, rerender } = renderHook(() => usePanZoom(viewportRef, undefined, noStage, {
+      frameKey: "home", selectedNodeId: "a",
+      viewportRestore: { revision: 1, viewport: { x: 20, y: 30, zoom: 2 } },
+    }));
+    viewportRef.current = viewport;
+    rerender();
+    act(() => { expect(result.current.fitToFrame([content], { silent: true })).toBe(true); });
+    expect(result.current.zoomScale).toBe(2);
+  });
+
   it("rebinds the viewport subscriptions when the viewport element is swapped (#451)", () => {
     const first = document.createElement("div");
     const second = document.createElement("div");
