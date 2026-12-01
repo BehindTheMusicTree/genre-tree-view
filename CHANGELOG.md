@@ -3,6 +3,13 @@
 All notable changes to `@behindthemusictree/genre-tree-view` are documented here.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [10.0.8](https://github.com/BehindTheMusicTree/genre-tree-view/compare/v10.0.7...v10.0.8) (2026-12-01)
+
+
+### Bug Fixes
+
+* bind pan/zoom viewport subscriptions to the attached element ([#452](https://github.com/BehindTheMusicTree/genre-tree-view/issues/452)) ([ed1b3f3](https://github.com/BehindTheMusicTree/genre-tree-view/commit/ed1b3f30ca77c1a4029de5109e5e1b74ef7f7e06))
+
 ## [10.0.7](https://github.com/BehindTheMusicTree/genre-tree-view/compare/v10.0.6...v10.0.7) (2026-12-01)
 
 
