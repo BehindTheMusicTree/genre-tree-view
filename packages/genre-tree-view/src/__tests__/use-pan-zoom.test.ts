@@ -969,7 +969,18 @@ describe("usePanZoom", () => {
     viewport.remove();
   });
 
-  it.each(["gtv-toolbar", "gtv-wheel-floating-controls", "gtv-zoom-controls"])("preserves controls nested in a node: %s", async (className) => {
+  it("promotes a stage that mounts after the hook, before its first gesture (#448)", () => {
+    const viewport = document.createElement("div");
+    const stageRef: { current: HTMLElement | null } = { current: null };
+    const { rerender, unmount } = renderHook(() => usePanZoom({ current: viewport }, undefined, stageRef));
+    const stage = document.createElement("div");
+    stageRef.current = stage;
+    rerender();
+    expect(stage.classList.contains("gtv-stage--composited")).toBe(true);
+    unmount();
+  });
+
+  it.each(["gtv-toolbar", "gtv-wheel-floating-controls", "gtv-zoom-controls"])("preserves controls nested in a node: %s",async (className) => {
     const viewport = document.createElement("div");
     const node = document.createElement("div");
     node.className = "node";

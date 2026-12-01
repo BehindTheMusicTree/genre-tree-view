@@ -124,11 +124,16 @@ export function usePanZoom(
   // Scale the composited stage was last rasterized at, and the pending frame that re-promotes it.
   const rasterScaleRef = useRef<number | null>(null);
   const rasterFrameRef = useRef<number | null>(null);
-  // Idempotent on purpose: a caller may pass a new ref object every render.
+  // Runs after every commit, not once: a ref object does not re-render when its element attaches, so
+  // a stage mounted after the hook (e.g. behind a loading state) would otherwise never be promoted
+  // and its first drag would rasterize. Idempotent, and skipped while a zoom re-raster is pending.
   useLayoutEffect(() => {
     rasterScaleRef.current ??= viewRef.current.k;
-    if (rasterFrameRef.current === null) stageRef.current?.classList.add(STAGE_COMPOSITED_CLASS);
-  }, [stageRef]);
+    const stage = stageRef.current;
+    if (stage && rasterFrameRef.current === null && !stage.classList.contains(STAGE_COMPOSITED_CLASS)) {
+      stage.classList.add(STAGE_COMPOSITED_CLASS);
+    }
+  });
   useEffect(
     () => () => {
       if (rasterFrameRef.current !== null) cancelAnimationFrame(rasterFrameRef.current);
