@@ -3,6 +3,13 @@
 All notable changes to `@behindthemusictree/genre-tree-view` are documented here.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [10.0.6](https://github.com/BehindTheMusicTree/genre-tree-view/compare/v10.0.5...v10.0.6) (2026-12-01)
+
+
+### Bug Fixes
+
+* keep the pan/zoom stage composited so a drag never rasterizes a fresh layer ([#445](https://github.com/BehindTheMusicTree/genre-tree-view/issues/445)) ([e30d134](https://github.com/BehindTheMusicTree/genre-tree-view/commit/e30d134abfe6f6a5c67f290f668c24fde55bee19))
+
 ## [10.0.5] - 2026-11-22
 
 ### Removed
