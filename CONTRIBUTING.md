@@ -21,7 +21,7 @@ Run from repo root unless noted.
 pnpm build            # builds all workspace packages
 pnpm typecheck        # tsc --noEmit across all packages
 pnpm lint             # eslint across all packages
-pnpm test             # vitest run, library package only
+pnpm test             # vitest run, library and playground packages
 pnpm coverage         # vitest run --coverage, library package only
 pnpm exec playwright install chromium # once, for browser checks
 pnpm test:browser      # Chromium touch/desktop gestures against pnpm build output
