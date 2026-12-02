@@ -11,7 +11,36 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Job-level routing (#438, github-config#85): the suites feed the required `Tests success`, so no workflow-level
+  # paths filter. A skipped job counts as passing; `!cancelled()` makes a failed `route` run the suites instead.
+  route:
+    name: Tests route
+    timeout-minutes: 5
+    runs-on: ubuntu-24.04
+    outputs:
+      mode: ${{ steps.route.outputs.mode }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          fetch-depth: 2
+      # No setup-node: it would resolve the pnpm cache from `packageManager`, and this job installs nothing.
+      - name: Classify changed files
+        id: route
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" != pull_request ]]; then echo mode=full >>"$GITHUB_OUTPUT"; exit 0; fi
+          # --no-renames lists both names of a rename; HEAD^1 is the base tip the PR was merged onto.
+          # A file, not $(...): command substitution drops the NUL separators.
+          diff_file="$RUNNER_TEMP/changed-files"
+          if git diff --no-renames -z --name-status HEAD^1 HEAD >"$diff_file" && [[ -s $diff_file ]]; then
+            node scripts/ci-route.mjs <"$diff_file" >>"$GITHUB_OUTPUT" || echo mode=full >>"$GITHUB_OUTPUT"
+          else
+            echo mode=full >>"$GITHUB_OUTPUT"
+          fi
+      - run: echo "Tests route is ${{ steps.route.outputs.mode }}" >>"$GITHUB_STEP_SUMMARY"
+
   build:
+    needs: route
+    if: ${{ !cancelled() }}
     timeout-minutes: 10
     runs-on: ubuntu-latest
     steps:
@@ -25,6 +54,7 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
+      - run: node --test scripts/
       - run: pnpm build
       - run: pnpm typecheck
       - run: pnpm lint
@@ -35,10 +65,14 @@ jobs:
           path: packages/genre-tree-view/coverage/cobertura-coverage.xml
           if-no-files-found: error
 
-      - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm test:browser
+      - if: needs.route.outputs.mode != 'skip'
+        run: pnpm exec playwright install --with-deps chromium
+      - if: needs.route.outputs.mode != 'skip'
+        run: pnpm test:browser
 
   drag-latency:
+    needs: route
+    if: ${{ !cancelled() && needs.route.outputs.mode != 'skip' }}
     timeout-minutes: 15
     runs-on: macos-15
     steps:
@@ -73,11 +107,17 @@ jobs:
   tests-success:
     timeout-minutes: 10
     name: Tests success
-    needs: [build, drag-latency, coverage]
+    needs: [route, build, drag-latency, coverage]
     if: always()
     runs-on: ubuntu-24.04
     steps:
       - name: Require build, tests and coverage to pass
         env:
           NEEDS: ${{ toJSON(needs) }}
-        run: jq -e 'all(.[]; .result == "success")' <<<"$NEEDS"
+        # drag-latency may be skipped only when route classified the PR as documentation only.
+        run: |
+          jq -e '
+            .route.result == "success" and .build.result == "success" and .coverage.result == "success"
+            and (.["drag-latency"].result == "success"
+              or (.["drag-latency"].result == "skipped" and .route.outputs.mode == "skip"))
+          ' <<<"$NEEDS"
