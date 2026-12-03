@@ -132,12 +132,17 @@ describe("pan/zoom performance invariants", () => {
     cleanup();
   });
 
-  it("drives mid-gesture frames through one held animation instead of style.transform", () => {
-    const { viewport, stage, result, transformWrites, cleanup } = setup();
+  const mockAnimate = (stage: HTMLElement) => {
     const setKeyframes = vi.fn();
     const cancel = vi.fn();
-    const animate = vi.fn(() => ({ effect: { setKeyframes }, cancel }) as unknown as Animation);
+    const animate = vi.fn(() => ({ effect: { setKeyframes, target: stage }, cancel }) as unknown as Animation);
     stage.animate = animate;
+    return { animate, setKeyframes, cancel };
+  };
+
+  it("drives gesture frames and the commit through one held animation, never cancelled", () => {
+    const { viewport, stage, result, transformWrites, cleanup } = setup();
+    const { animate, setKeyframes, cancel } = mockAnimate(stage);
     act(() => down(result, viewport));
 
     for (const clientX of [110, 120]) {
@@ -154,8 +159,33 @@ describe("pan/zoom performance invariants", () => {
     act(() => {
       window.dispatchEvent(new PointerEvent("pointerup", { pointerId: 1 }));
     });
-    expect(cancel).toHaveBeenCalledTimes(1);
+    // Cancelling would re-layerize the stage and replace its composited layer (#466).
+    expect(cancel).not.toHaveBeenCalled();
     expect(stage.style.transform).toBe("translate(20px, 0px) scale(1)");
+
+    act(() => down(result, viewport));
+    window.dispatchEvent(new PointerEvent("pointermove", { pointerId: 1, clientX: 110, clientY: 100 }));
+    frames.splice(0).forEach((cb) => cb(0));
+    expect(animate).toHaveBeenCalledTimes(1);
+    cleanup();
+    expect(cancel).toHaveBeenCalledTimes(1);
+  });
+
+  it("re-creates the held animation when the stage element changes", () => {
+    const { viewport, stage, result, cleanup } = setup();
+    const first = mockAnimate(stage);
+    act(() => down(result, viewport));
+    window.dispatchEvent(new PointerEvent("pointermove", { pointerId: 1, clientX: 110, clientY: 100 }));
+    frames.splice(0).forEach((cb) => cb(0));
+
+    // The held animation now targets a detached element (the stage was remounted).
+    (first.animate.mock.results[0].value as { effect: { target: unknown } }).effect.target = document.createElement("div");
+    const second = mockAnimate(stage);
+    window.dispatchEvent(new PointerEvent("pointermove", { pointerId: 1, clientX: 120, clientY: 100 }));
+    frames.splice(0).forEach((cb) => cb(0));
+    expect(first.cancel).toHaveBeenCalledTimes(1);
+    expect(second.animate).toHaveBeenCalledTimes(1);
+    act(() => { window.dispatchEvent(new PointerEvent("pointerup", { pointerId: 1 })); });
     cleanup();
   });
 
@@ -190,53 +220,13 @@ describe("pan/zoom performance invariants", () => {
     });
   };
 
-  it("re-rasters once at the new scale after a zoom commit, and not after a same-scale commit", () => {
+  it("keeps the stage composited through a zoom commit, without a re-raster frame", () => {
     const { viewport, stage, result, cleanup } = setup();
     zoomAndSettle(viewport);
     expect(result.current.zoomScale).not.toBe(1);
-    expect(stage.classList.contains("gtv-stage--composited")).toBe(false);
-    // First frame: the unpromoted stage is rendered; only the second one re-promotes it.
-    act(() => frames.splice(0).forEach((cb) => cb(0)));
-    expect(stage.classList.contains("gtv-stage--composited")).toBe(false);
-    act(() => frames.splice(0).forEach((cb) => cb(0)));
-    expect(stage.classList.contains("gtv-stage--composited")).toBe(true);
-
-    act(() => down(result, viewport));
-    window.dispatchEvent(new PointerEvent("pointermove", { pointerId: 1, clientX: 120, clientY: 100 }));
-    frames.splice(0).forEach((cb) => cb(0));
-    act(() => { window.dispatchEvent(new PointerEvent("pointerup", { pointerId: 1 })); });
     expect(stage.classList.contains("gtv-stage--composited")).toBe(true);
     expect(frames).toHaveLength(0);
     cleanup();
-  });
-
-  it("re-promotes at once when a gesture starts during the re-raster frame", () => {
-    const cancel = vi.fn();
-    vi.stubGlobal("cancelAnimationFrame", cancel);
-    const { viewport, stage, result, cleanup } = setup();
-    zoomAndSettle(viewport);
-    expect(stage.classList.contains("gtv-stage--composited")).toBe(false);
-    const pending = frames.length;
-    expect(pending).toBe(1);
-
-    act(() => down(result, viewport));
-    window.dispatchEvent(new PointerEvent("pointermove", { pointerId: 1, clientX: 120, clientY: 100 }));
-    expect(frames).toHaveLength(pending + 1);
-    // Run only the gesture frame: the stubbed cancelAnimationFrame leaves the re-raster callback queued.
-    frames.pop()!(0);
-    expect(cancel).toHaveBeenCalledWith(pending);
-    expect(stage.classList.contains("gtv-stage--composited")).toBe(true);
-    cleanup();
-  });
-
-  it("cancels a pending re-raster on unmount", () => {
-    const cancel = vi.fn();
-    vi.stubGlobal("cancelAnimationFrame", cancel);
-    const { viewport, cleanup } = setup();
-    zoomAndSettle(viewport);
-    expect(frames).toHaveLength(1);
-    cleanup();
-    expect(cancel).toHaveBeenCalledWith(1);
   });
 
   it("captures a moving touch on the viewport, shields hover, and restores hit testing on cancel", () => {
