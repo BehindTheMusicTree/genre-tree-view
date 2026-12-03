@@ -40,10 +40,11 @@ PRs are validated by `validate.yml` (build, typecheck, lint, coverage and browse
 lines) all succeed. The stricter thresholds below still apply inside `build`.
 
 A PR whose changed files are all listed in `scripts/ci-route.mjs` (root documents, `docs/`, skills, release
-metadata and workflows that do not run the suites) skips the steps of the Playwright browser tests, `drag-latency` and the
-CodSpeed benchmark (the jobs still run and pass); the other checks still run. Any unlisted path, mixed diff, empty diff or change to
-`validate.yml`, `bench.yml` or the script runs everything, as does every push to `main`. List a path only after
-checking that nothing in the library, playground, `browser/` or tooling configs reads it.
+metadata and workflows that do not run the suites) skips the Playwright browser tests, `drag-latency` and the
+CodSpeed benchmark; the other checks still run. In `validate.yml`, `build` and `drag-latency` still run and pass,
+skipping only those steps. Any unlisted path, mixed diff, empty diff or change to `validate.yml`, `bench.yml` or the
+script runs everything, as does every push to `main`. List a path only after checking that nothing in the library,
+playground, `browser/` or tooling configs reads it.
 Browser checks use the compiled playground and canonical genre fixture. They assert gesture
 behavior; attached Chrome performance counters are diagnostics, not phone timing budgets.
 Use `PLAYWRIGHT_CHANNEL=chrome pnpm test:browser` to use a locally installed Chrome instead. The coverage gate in
