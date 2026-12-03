@@ -70,24 +70,33 @@ jobs:
       - if: needs.route.outputs.mode != 'skip'
         run: pnpm test:browser
 
+  # Always runs so that `Tests success` can require every job to succeed (the all-success gate github-config's
+  # check-required-gates.sh recognizes); on a documentation-only PR its steps are skipped instead of the job.
   drag-latency:
     needs: route
-    if: ${{ !cancelled() && needs.route.outputs.mode != 'skip' }}
+    if: ${{ !cancelled() }}
     timeout-minutes: 15
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - if: needs.route.outputs.mode != 'skip'
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
-      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+      - if: needs.route.outputs.mode != 'skip'
+        uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
 
-      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+      - if: needs.route.outputs.mode != 'skip'
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version-file: .nvmrc
 
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm build
-      - run: pnpm exec playwright install chromium
-      - run: pnpm exec playwright test --project=chromium-gpu
+      - if: needs.route.outputs.mode != 'skip'
+        run: pnpm install --frozen-lockfile
+      - if: needs.route.outputs.mode != 'skip'
+        run: pnpm build
+      - if: needs.route.outputs.mode != 'skip'
+        run: pnpm exec playwright install chromium
+      - if: needs.route.outputs.mode != 'skip'
+        run: pnpm exec playwright test --project=chromium-gpu
         env:
           GTV_GPU_TESTS: "1"
       - if: failure()
@@ -111,13 +120,7 @@ jobs:
     if: always()
     runs-on: ubuntu-24.04
     steps:
-      - name: Require build, tests and coverage to pass
+      - name: Require route, build, drag latency and coverage to pass
         env:
           NEEDS: ${{ toJSON(needs) }}
-        # drag-latency may be skipped only when route classified the PR as documentation only.
-        run: |
-          jq -e '
-            .route.result == "success" and .build.result == "success" and .coverage.result == "success"
-            and (.["drag-latency"].result == "success"
-              or (.["drag-latency"].result == "skipped" and .route.outputs.mode == "skip"))
-          ' <<<"$NEEDS"
+        run: jq -e 'all(.[]; .result == "success")' <<<"$NEEDS"
