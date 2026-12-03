@@ -1586,13 +1586,13 @@ describe("usePanZoom subscribeView", () => {
     });
   };
 
-  it("calls the listener at once with the current view", () => {
+  it("calls the listener at once with the current, settled view", () => {
     const { result } = setup();
     const listener = vi.fn();
     act(() => {
       result.current.subscribeView(listener);
     });
-    expect(listener).toHaveBeenCalledWith({ x: 0, y: 0, k: 1 });
+    expect(listener).toHaveBeenCalledWith({ x: 0, y: 0, k: 1 }, true);
   });
 
   it("publishes the live view on each gesture frame, in step with the stage write", async () => {
@@ -1604,8 +1604,23 @@ describe("usePanZoom subscribeView", () => {
     listener.mockClear();
     drag(result, viewport, { x: 110, y: 130 });
     await nextFrame();
-    expect(listener).toHaveBeenLastCalledWith({ x: 10, y: 30, k: 1 });
+    expect(listener).toHaveBeenLastCalledWith({ x: 10, y: 30, k: 1 }, false);
     expect(liveView(stage).panX).toBe(10);
+  });
+
+  it("publishes the committed view as settled when the gesture ends", async () => {
+    const { result, viewport } = setup();
+    const listener = vi.fn();
+    act(() => {
+      result.current.subscribeView(listener);
+    });
+    drag(result, viewport, { x: 110, y: 130 });
+    await nextFrame();
+    listener.mockClear();
+    act(() => {
+      window.dispatchEvent(new PointerEvent("pointerup", { pointerId: 1, clientX: 110, clientY: 130 }));
+    });
+    expect(listener).toHaveBeenLastCalledWith({ x: 10, y: 30, k: 1 }, true);
   });
 
   it("stops notifying after unsubscribe", async () => {

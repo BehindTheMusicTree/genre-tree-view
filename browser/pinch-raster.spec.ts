@@ -51,13 +51,15 @@ async function readTrace(cdp: CDPSession): Promise<TraceEvent[]> {
  */
 async function traceTwoFingerGesture(page: Page, cdp: CDPSession, spread: boolean) {
   // background() favors the viewport's left edge, so only finger 2 travels (rightward) to stay on screen.
+  // The pinch stays near 3x: past 4x its raster scale, Chrome re-rasters a will-change layer once on
+  // purpose (rather than show it that blurry), which is not the per-scale-change re-raster under test.
   const point = await background(page);
   await cdp.send("Tracing.start", { categories, transferMode: "ReturnAsStream" });
   await page.waitForTimeout(200);
   await touch(cdp, "touchStart", [{ x: point.x - 20, y: point.y, id: 1 }, { x: point.x + 20, y: point.y, id: 2 }]);
   await page.evaluate(() => console.timeStamp("gtv-gesture-start"));
   for (let step = 1; step <= 30; step++) {
-    const first = point.x - 20 + (spread ? 0 : step * 3), second = point.x + 20 + step * (spread ? 6 : 3);
+    const first = point.x - 20 + (spread ? 0 : step * 3), second = point.x + 20 + step * 3;
     await touch(cdp, "touchMove", [{ x: first, y: point.y, id: 1 }, { x: second, y: point.y, id: 2 }]);
     await frame(page);
   }

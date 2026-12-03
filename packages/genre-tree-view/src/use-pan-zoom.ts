@@ -45,6 +45,8 @@ export interface PanZoomView {
   k: number;
 }
 
+export type PanZoomViewListener = (view: PanZoomView, settled: boolean) => void;
+
 export interface UsePanZoomResult {
   panX: number;
   panY: number;
@@ -54,8 +56,10 @@ export interface UsePanZoomResult {
   /** Subscribes to the live view (`{x, y, k}`: stage translation and scale). The listener is called
    * at once with the current view, then on every gesture frame (same rAF as the stage write, so a
    * viewport-sized layer driven from it stays in step with the stage) and on every commit. For
-   * layers that must follow the stage without a React render per frame. Returns the unsubscribe. */
-  subscribeView: (listener: (view: PanZoomView) => void) => () => void;
+   * layers that must follow the stage without a React render per frame. `settled` is false on
+   * gesture and animation frames: a repaint there re-rasters the stage mid-gesture, so defer any
+   * redraw the frame does not strictly need. Returns the unsubscribe. */
+  subscribeView: (listener: PanZoomViewListener) => () => void;
   /** Last measured viewport box; null until the first ResizeObserver callback. */
   viewportSize: { width: number; height: number } | null;
   /** CSS transform implementing both pan and zoom as one shared coordinate system — apply this
@@ -189,16 +193,16 @@ export function usePanZoom(
     onViewportChangeRef.current = options.onViewportChange;
   }, [options.onViewportChange]);
 
-  const viewListenersRef = useRef<Set<(view: PanZoomView) => void>>(new Set());
-  const notifyView = useCallback(() => {
+  const viewListenersRef = useRef<Set<PanZoomViewListener>>(new Set());
+  const notifyView = useCallback((settled: boolean) => {
     const { x, y, k } = viewRef.current;
-    viewListenersRef.current.forEach((listener) => listener({ x, y, k }));
+    viewListenersRef.current.forEach((listener) => listener({ x, y, k }, settled));
   }, []);
   const subscribeView = useCallback(
-    (listener: (view: PanZoomView) => void) => {
+    (listener: PanZoomViewListener) => {
       viewListenersRef.current.add(listener);
       const { x, y, k } = viewRef.current;
-      listener({ x, y, k });
+      listener({ x, y, k }, true);
       return () => {
         viewListenersRef.current.delete(listener);
       };
@@ -209,7 +213,7 @@ export function usePanZoom(
   const writeStage = useCallback(() => {
     const stage = stageRef.current;
     if (!stage) return;
-    notifyView();
+    notifyView(false);
     const { x, y, k } = viewRef.current;
     const transform = `translate(${x}px, ${y}px) scale(${k})`;
     if (rasterFrameRef.current !== null) {
@@ -262,7 +266,7 @@ export function usePanZoom(
     if (gestureShieldRef.current) gestureShieldRef.current.hidden = true;
     stageAnimationRef.current?.cancel();
     stageAnimationRef.current = null;
-    notifyView();
+    notifyView(true);
     setPanX(x);
     setPanY(y);
     setZoomScale(k);
