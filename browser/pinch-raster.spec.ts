@@ -12,16 +12,14 @@ interface TraceEvent {
   args?: { data?: { message?: string; event_type?: string }; event_latency?: { event_type?: string } };
 }
 
-const touchMoveTypes = new Set(["TOUCH_MOVED", "GESTURE_PINCH_UPDATE", "GESTURE_SCROLL_UPDATE"]);
-
-/** Latencies (ms) of the touch-move EventLatency slices that began between start and end. */
+/** Latencies (ms) of the TOUCH_MOVED EventLatency slices that began between start and end. */
 function touchMoveLatencies(events: TraceEvent[], start: number, end: number): number[] {
   const open = new Map<string, TraceEvent>();
   const latencies: number[] = [];
   for (const event of events.filter((e) => e.name === "EventLatency").sort((a, b) => a.ts - b.ts)) {
     const key = event.id2?.local ?? event.id ?? "";
     const type = event.args?.event_latency?.event_type ?? event.args?.data?.event_type ?? "";
-    if (event.ph === "b" && event.ts >= start && event.ts <= end && touchMoveTypes.has(type)) open.set(key, event);
+    if (event.ph === "b" && event.ts >= start && event.ts <= end && type === "TOUCH_MOVED") open.set(key, event);
     else if (event.ph === "e" && open.has(key)) {
       latencies.push((event.ts - open.get(key)!.ts) / 1000);
       open.delete(key);
@@ -132,28 +130,27 @@ test("pinch frames are presented quickly on a GPU compositor", async ({ page, co
   // Fail rather than skip: a software compositor would make this job pass without testing anything.
   expect(renderer, "GPU tests need a hardware renderer").not.toMatch(/SwiftShader|llvmpipe|unknown/i);
   const cdp = await context.newCDPSession(page);
-  const describe = (moveLatencies: number[], maxCommitWaitMs: number, rasterTasks: number) => {
-    expect(moveLatencies.length, "touch-move EventLatency slices in the trace").toBeGreaterThan(10);
-    const sorted = [...moveLatencies].sort((a, b) => a - b);
-    const p50 = sorted[Math.floor(sorted.length / 2)], max = sorted.at(-1)!;
-    return { p50, max, text: `p50 ${p50.toFixed(1)} ms, max ${max.toFixed(1)} ms, commit wait ${maxCommitWaitMs.toFixed(1)} ms, ${rasterTasks} raster tasks` };
-  };
   // Warm-up: the first traced gestures pay a cold-start cost, and the jank grows with the zoom level
   // (more stage tiles to re-raster), so measure from an already zoomed-in stage.
   await traceTwoFingerGesture(page, cdp, false);
   await traceTwoFingerGesture(page, cdp, true);
   await page.waitForTimeout(1500);
-  // Control: if pan frames are typically slow, the runner (not the pinch) is the problem and the pinch check
-  // proves nothing. The median, not the max, because a pan can still hit a lone ~45 ms frame.
+  // Reference: a pan on the same stage and machine sets the frame budget, so a slow runner scales it.
   const pan = await traceTwoFingerGesture(page, cdp, false);
-  const panLatency = describe(pan.moveLatencies, pan.maxCommitWaitMs, pan.rasterTasks);
-  info.annotations.push({ type: "pan latency", description: panLatency.text });
-  expect(panLatency.p50, `control pan is too slow on this runner: ${panLatency.text}`).toBeLessThan(50);
   await page.waitForTimeout(1500);
   const before = (await matrix(page)).k;
   const pinch = await traceTwoFingerGesture(page, cdp, true);
   expect(pinch.heldScale).toBeGreaterThan(before * 1.5);
-  const pinchLatency = describe(pinch.moveLatencies, pinch.maxCommitWaitMs, pinch.rasterTasks);
-  info.annotations.push({ type: "pinch latency", description: pinchLatency.text });
-  expect(pinchLatency.max, `pinch ${pinchLatency.text} (pan ${panLatency.text})`).toBeLessThan(50);
+  for (const gesture of [pan, pinch]) expect(gesture.moveLatencies.length, "TOUCH_MOVED EventLatency slices").toBeGreaterThan(10);
+  // Moves that produce no frame complete in ~1 ms; the budget comes from the ones that do.
+  const framed = pan.moveLatencies.filter((latency) => latency >= 5).sort((a, b) => a - b);
+  const typical = framed[Math.floor(framed.length / 2)];
+  const budget = 2 * typical;
+  // Jank = time spent beyond the budget, summed: the pinch stalls in bursts of slow frames.
+  const jank = (latencies: number[]) => latencies.reduce((total, latency) => total + Math.max(0, latency - budget), 0);
+  const format = (latencies: number[]) => latencies.map((latency) => latency.toFixed(0)).join(",");
+  const summary = `budget ${budget.toFixed(0)} ms; pan jank ${jank(pan.moveLatencies).toFixed(0)} ms [${format(pan.moveLatencies)}]; pinch jank ${jank(pinch.moveLatencies).toFixed(0)} ms, ${pinch.rasterTasks} raster tasks, commit wait ${pinch.maxCommitWaitMs.toFixed(1)} ms [${format(pinch.moveLatencies)}]`;
+  info.annotations.push({ type: "pinch jank", description: summary });
+  // A smooth pinch stalls no more than a pan, give or take one budget for a lone slow frame.
+  expect(jank(pinch.moveLatencies), summary).toBeLessThanOrEqual(jank(pan.moveLatencies) + budget);
 });
