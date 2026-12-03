@@ -119,9 +119,12 @@ test("a pinch does not re-raster the stage while the fingers move", async ({ pag
 });
 
 // Symptom of the phone jank: a pinch frame waits on the commit (and its re-raster) before it is shown.
-// Needs a real GPU compositor, so only the macOS `chromium-gpu` project runs it.
+// Manual benchmark, off in CI: it needs a real GPU compositor and shared macOS runners are too slow and
+// noisy (a plain pan takes 50-140 ms/frame there). The RasterTask test above is the CI guard. Run it with
+// GTV_GPU_TESTS=1 GTV_PINCH_JANK=1 pnpm exec playwright test browser/pinch-raster.spec.ts --project=chromium-gpu
 test("pinch frames are presented quickly on a GPU compositor", async ({ page, context }, info) => {
   test.skip(info.project.name !== "chromium-gpu", "requires full Chromium on a GPU");
+  test.skip(process.env.GTV_PINCH_JANK !== "1", "manual benchmark: set GTV_PINCH_JANK=1 on a machine with a real GPU");
   const renderer = await page.evaluate(() => {
     const gl = document.createElement("canvas").getContext("webgl");
     const debug = gl?.getExtension("WEBGL_debug_renderer_info");

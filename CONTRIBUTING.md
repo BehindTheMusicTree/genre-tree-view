@@ -47,6 +47,8 @@ script runs everything, as does every push to `main`. List a path only after che
 playground, `browser/` or tooling configs reads it.
 Browser checks use the compiled playground and canonical genre fixture. They assert gesture
 behavior; attached Chrome performance counters are diagnostics, not phone timing budgets.
+The pinch frame-latency benchmark is manual (CI runners are too noisy; the RasterTask test guards the cause).
+On a machine with a real GPU: `GTV_GPU_TESTS=1 GTV_PINCH_JANK=1 pnpm exec playwright test browser/pinch-raster.spec.ts --project=chromium-gpu`.
 Use `PLAYWRIGHT_CHANNEL=chrome pnpm test:browser` to use a locally installed Chrome instead. The coverage gate in
 `packages/genre-tree-view/vitest.config.ts` enforces these minimums:
 
