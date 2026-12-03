@@ -3,6 +3,13 @@
 All notable changes to `@behindthemusictree/genre-tree-view` are documented here.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [10.0.10](https://github.com/BehindTheMusicTree/genre-tree-view/compare/v10.0.9...v10.0.10) (2026-12-03)
+
+
+### Bug Fixes
+
+* keep the pan/zoom stage layer stable across pinch and settle ([#468](https://github.com/BehindTheMusicTree/genre-tree-view/issues/468)) ([67bf02c](https://github.com/BehindTheMusicTree/genre-tree-view/commit/67bf02c4f59bba283013cb925b4292211b6ec321))
+
 ## [10.0.9](https://github.com/BehindTheMusicTree/genre-tree-view/compare/v10.0.8...v10.0.9) (2026-12-03)
 
 
