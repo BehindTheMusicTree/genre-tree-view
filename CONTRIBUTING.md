@@ -35,13 +35,13 @@ pnpm --filter @behindthemusictree/genre-tree-view test -- <pattern>   # single t
 ```
 
 PRs are validated by `validate.yml` (build, typecheck, lint, coverage and browser gestures). The
-`Tests success` job gates the workflow: it passes only when `build` and the organization `coverage` job
-(merged Cobertura report: at least 85% lines, 80% branches and the organization's 90% on changed lines) both
-succeed. The stricter thresholds below still apply inside `build`.
+`Tests success` job gates the workflow: it passes only when `route`, `build`, `drag-latency` and the organization
+`coverage` job (merged Cobertura report: at least 85% lines, 80% branches and the organization's 90% on changed
+lines) all succeed. The stricter thresholds below still apply inside `build`.
 
 A PR whose changed files are all listed in `scripts/ci-route.mjs` (root documents, `docs/`, skills, release
-metadata and workflows that do not run the suites) skips the Playwright browser tests, `drag-latency` and the
-CodSpeed benchmark; the other checks still run. Any unlisted path, mixed diff, empty diff or change to
+metadata and workflows that do not run the suites) skips the steps of the Playwright browser tests, `drag-latency` and the
+CodSpeed benchmark (the jobs still run and pass); the other checks still run. Any unlisted path, mixed diff, empty diff or change to
 `validate.yml`, `bench.yml` or the script runs everything, as does every push to `main`. List a path only after
 checking that nothing in the library, playground, `browser/` or tooling configs reads it.
 Browser checks use the compiled playground and canonical genre fixture. They assert gesture
