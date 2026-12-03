@@ -1,17 +1,17 @@
 import { act, render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { WheelBackdrop } from "../WheelBackdrop";
-import type { PanZoomView } from "../use-pan-zoom";
+import type { PanZoomView, PanZoomViewListener } from "../use-pan-zoom";
 import { stubBackdropLayout } from "./backdrop-test-utils";
 
 function harness() {
-  let emit: (view: PanZoomView) => void = () => {};
-  const subscribeView = (listener: (view: PanZoomView) => void) => {
+  let emit: PanZoomViewListener = () => {};
+  const subscribeView = (listener: PanZoomViewListener) => {
     emit = listener;
-    listener({ x: 0, y: 0, k: 1 });
+    listener({ x: 0, y: 0, k: 1 }, true);
     return () => {};
   };
-  return { subscribeView, emit: (view: PanZoomView) => act(() => emit(view)) };
+  return { subscribeView, emit: (view: PanZoomView, settled = true) => act(() => emit(view, settled)) };
 }
 
 function renderBackdrop(extra: Partial<React.ComponentProps<typeof WheelBackdrop>> = {}) {
@@ -55,6 +55,22 @@ describe("WheelBackdrop", () => {
     expect(radiusOf()).toBe(before);
     emit({ x: 0, y: 0, k: 4 });
     expect(radiusOf()).toBeLessThan(before);
+  });
+
+  it("defers shrinking until the view settles: a redraw mid-gesture re-rasters the stage", () => {
+    const { backdrop, emit } = renderBackdrop();
+    const html = backdrop.outerHTML;
+    emit({ x: 0, y: 0, k: 4 }, false);
+    expect(backdrop.outerHTML).toBe(html);
+    emit({ x: 0, y: 0, k: 4 }, true);
+    expect(backdrop.outerHTML).not.toBe(html);
+  });
+
+  it("grows mid-gesture: zooming out must never uncover the viewport", () => {
+    const { backdrop, emit } = renderBackdrop();
+    const html = backdrop.outerHTML;
+    emit({ x: 0, y: 0, k: 0.05 }, false);
+    expect(backdrop.outerHTML).not.toBe(html);
   });
 
   it("grows the drawn radius when zooming out past it, and leaves it alone while panning", () => {

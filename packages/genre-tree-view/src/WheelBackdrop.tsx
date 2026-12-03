@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 
-import type { PanZoomView } from "./use-pan-zoom";
+import type { PanZoomViewListener } from "./use-pan-zoom";
 import { annularSectorPath, clampSpanToSector, dividerEnd, farRadius } from "./wheel-backdrop-geometry";
 
 export interface WheelBackdropScene {
@@ -28,7 +28,7 @@ export interface WheelBackdropDivider {
 
 export interface WheelBackdropProps {
   /** From usePanZoom: called with the live view on subscribe, every gesture frame and commit. */
-  subscribeView: (listener: (view: PanZoomView) => void) => () => void;
+  subscribeView: (listener: PanZoomViewListener) => () => void;
   viewportSize: { width: number; height: number } | null;
   /** Pie-slice washes from the pivot out to the viewport edge. */
   sectors: WheelBackdropSector[];
@@ -43,6 +43,9 @@ export interface WheelBackdropProps {
 // The drawn radius only changes (re-rendering every path) when the view outgrows it, or when it is
 // more than SHRINK_FACTOR times what the view needs: bounding the excess bounds the stage layer's
 // raster size. Each redraw leaves GROW_HEADROOM, so a zoom gesture redraws only every few steps.
+// Shrinking waits for the view to settle: the backdrop is painted into the stage layer, so any
+// redraw mid-gesture re-rasters the whole stage (the pinch-zoom jank on phones), and a zoom-in only
+// leaves an oversized backdrop for the rest of the gesture.
 const GROW_HEADROOM = 1.5;
 const SHRINK_FACTOR = 2;
 
@@ -89,10 +92,10 @@ export function WheelBackdrop({
     if (!viewportSize) return;
     const pivot = measurePivot(svgRef.current);
     if (!pivot) return;
-    return subscribeView((view) => {
+    return subscribeView((view, settled) => {
       const needed = farRadius(view, viewportSize, pivot);
       const current = radiusRef.current;
-      if (needed > current || needed * SHRINK_FACTOR < current) {
+      if (needed > current || (settled && needed * SHRINK_FACTOR < current)) {
         const next = needed * GROW_HEADROOM;
         radiusRef.current = next;
         setRadius(next);
