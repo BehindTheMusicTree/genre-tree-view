@@ -47,7 +47,7 @@ script runs everything, as does every push to `main`. List a path only after che
 playground, `browser/` or tooling configs reads it.
 Browser checks use the compiled playground and canonical genre fixture. They assert gesture
 behavior; attached Chrome performance counters are diagnostics, not phone timing budgets.
-`browser/pinch-jank.spec.ts` guards the phone pinch jank in the `drag-latency` job: no composited layer larger
+`browser/pinch-jank.spec.ts` guards the phone pinch jank in the `build` (`chromium-touch`) and `drag-latency` (`chromium-gpu`) jobs: no composited layer larger
 than the viewport may be re-created during a pinch or its settle (locally: `--project=chromium-touch`).
 The pinch frame-latency benchmark is manual (CI runners are too noisy; the RasterTask test guards the cause).
 On a machine with a real GPU: `GTV_GPU_TESTS=1 GTV_PINCH_JANK=1 pnpm exec playwright test browser/pinch-raster.spec.ts --project=chromium-gpu`.
