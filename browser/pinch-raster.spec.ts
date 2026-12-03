@@ -132,18 +132,28 @@ test("pinch frames are presented quickly on a GPU compositor", async ({ page, co
   // Fail rather than skip: a software compositor would make this job pass without testing anything.
   expect(renderer, "GPU tests need a hardware renderer").not.toMatch(/SwiftShader|llvmpipe|unknown/i);
   const cdp = await context.newCDPSession(page);
+  const describe = (moveLatencies: number[], maxCommitWaitMs: number, rasterTasks: number) => {
+    expect(moveLatencies.length, "touch-move EventLatency slices in the trace").toBeGreaterThan(10);
+    const sorted = [...moveLatencies].sort((a, b) => a - b);
+    const p50 = sorted[Math.floor(sorted.length / 2)], max = sorted.at(-1)!;
+    return { p50, max, text: `p50 ${p50.toFixed(1)} ms, max ${max.toFixed(1)} ms, commit wait ${maxCommitWaitMs.toFixed(1)} ms, ${rasterTasks} raster tasks` };
+  };
   // Warm-up: the first traced gestures pay a cold-start cost, and the jank grows with the zoom level
-  // (more stage tiles to re-raster), so measure a second pinch from an already zoomed-in stage.
+  // (more stage tiles to re-raster), so measure from an already zoomed-in stage.
   await traceTwoFingerGesture(page, cdp, false);
   await traceTwoFingerGesture(page, cdp, true);
   await page.waitForTimeout(1500);
+  // Control: if pan frames are typically slow, the runner (not the pinch) is the problem and the pinch check
+  // proves nothing. The median, not the max, because a pan can still hit a lone ~45 ms frame.
+  const pan = await traceTwoFingerGesture(page, cdp, false);
+  const panLatency = describe(pan.moveLatencies, pan.maxCommitWaitMs, pan.rasterTasks);
+  info.annotations.push({ type: "pan latency", description: panLatency.text });
+  expect(panLatency.p50, `control pan is too slow on this runner: ${panLatency.text}`).toBeLessThan(50);
+  await page.waitForTimeout(1500);
   const before = (await matrix(page)).k;
-  const { heldScale, moveLatencies, maxCommitWaitMs, rasterTasks } = await traceTwoFingerGesture(page, cdp, true);
-  expect(heldScale).toBeGreaterThan(before * 1.5);
-  expect(moveLatencies.length, "touch-move EventLatency slices in the trace").toBeGreaterThan(10);
-  const sorted = [...moveLatencies].sort((a, b) => a - b);
-  const summary = `p50 ${sorted[Math.floor(sorted.length / 2)].toFixed(1)} ms, max ${sorted.at(-1)!.toFixed(1)} ms, commit wait ${maxCommitWaitMs.toFixed(1)} ms, ${rasterTasks} raster tasks`;
-  info.annotations.push({ type: "pinch latency", description: summary });
-  expect(sorted.at(-1), summary).toBeLessThan(50);
+  const pinch = await traceTwoFingerGesture(page, cdp, true);
+  expect(pinch.heldScale).toBeGreaterThan(before * 1.5);
+  const pinchLatency = describe(pinch.moveLatencies, pinch.maxCommitWaitMs, pinch.rasterTasks);
+  info.annotations.push({ type: "pinch latency", description: pinchLatency.text });
+  expect(pinchLatency.max, `pinch ${pinchLatency.text} (pan ${panLatency.text})`).toBeLessThan(50);
 });
-
