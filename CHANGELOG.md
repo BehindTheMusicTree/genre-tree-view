@@ -3,6 +3,13 @@
 All notable changes to `@behindthemusictree/genre-tree-view` are documented here.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [10.0.9](https://github.com/BehindTheMusicTree/genre-tree-view/compare/v10.0.8...v10.0.9) (2026-12-03)
+
+
+### Bug Fixes
+
+* defer the wheel backdrop shrink until a pinch settles ([#463](https://github.com/BehindTheMusicTree/genre-tree-view/issues/463)) ([72a8da3](https://github.com/BehindTheMusicTree/genre-tree-view/commit/72a8da3f2099bf839e65bb90ba743942dd261e0d))
+
 ## [10.0.8](https://github.com/BehindTheMusicTree/genre-tree-view/compare/v10.0.7...v10.0.8) (2026-12-01)
 
 
