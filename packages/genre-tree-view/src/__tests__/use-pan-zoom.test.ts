@@ -1623,6 +1623,24 @@ describe("usePanZoom subscribeView", () => {
     expect(listener).toHaveBeenLastCalledWith({ x: 10, y: 30, k: 1 }, true);
   });
 
+  it("publishes a trackpad zoom as unsettled, then settled once the idle timer commits it", async () => {
+    const { result, viewport } = setup();
+    const listener = vi.fn();
+    act(() => {
+      result.current.subscribeView(listener);
+    });
+    listener.mockClear();
+    act(() => {
+      viewport.dispatchEvent(new WheelEvent("wheel", { ctrlKey: true, deltaY: -2, clientX: 50, clientY: 50, bubbles: true }));
+    });
+    await nextFrame();
+    expect(listener).toHaveBeenLastCalledWith(expect.objectContaining({ k: expect.any(Number) }), false);
+    await settle();
+    const [view, settled] = listener.mock.lastCall!;
+    expect(settled).toBe(true);
+    expect(view.k).toBeGreaterThan(1);
+  });
+
   it("stops notifying after unsubscribe", async () => {
     const { result, viewport } = setup();
     const listener = vi.fn();
