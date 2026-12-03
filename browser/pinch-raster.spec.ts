@@ -151,6 +151,8 @@ test("pinch frames are presented quickly on a GPU compositor", async ({ page, co
   const format = (latencies: number[]) => latencies.map((latency) => latency.toFixed(0)).join(",");
   const summary = `budget ${budget.toFixed(0)} ms; pan jank ${jank(pan.moveLatencies).toFixed(0)} ms [${format(pan.moveLatencies)}]; pinch jank ${jank(pinch.moveLatencies).toFixed(0)} ms, ${pinch.rasterTasks} raster tasks, commit wait ${pinch.maxCommitWaitMs.toFixed(1)} ms [${format(pinch.moveLatencies)}]`;
   info.annotations.push({ type: "pinch jank", description: summary });
+  // Printed on success too: the CI log is the only record of how close a run came to the limit.
+  console.log(`pinch jank: ${summary}`);
   // A smooth pinch stalls no more than a pan, give or take one budget for a lone slow frame.
   expect(jank(pinch.moveLatencies), summary).toBeLessThanOrEqual(jank(pan.moveLatencies) + budget);
 });
