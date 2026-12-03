@@ -42,7 +42,7 @@ async function layerOwner(cdp: CDPSession, backendNodeId?: number) {
 }
 
 // Pinches outward from an empty point, reads the scale with the fingers still down, then waits out the
-// settle: the two-frame re-promotion and the phone's layer burst ~500 ms after release.
+// settle, including the phone's layer burst ~500 ms after release.
 async function pinch(page: Page, cdp: CDPSession, track: { phase: string }, steps: number, px: number) {
   const point = await background(page);
   track.phase = "pinch";

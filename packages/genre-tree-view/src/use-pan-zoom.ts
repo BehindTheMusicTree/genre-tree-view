@@ -137,26 +137,13 @@ export function usePanZoom(
   const settleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const stageAnimationRef = useRef<Animation | null>(null);
   const gestureShieldRef = useRef<HTMLDivElement | null>(null);
-  // Scale the composited stage was last rasterized at, and the pending frame that re-promotes it.
-  const rasterScaleRef = useRef<number | null>(null);
-  const rasterFrameRef = useRef<number | null>(null);
   // Runs after every commit, not once: a ref object does not re-render when its element attaches, so
   // a stage mounted after the hook (e.g. behind a loading state) would otherwise never be promoted
-  // and its first drag would rasterize. Idempotent, and skipped while a zoom re-raster is pending.
+  // and its first drag would rasterize. Idempotent.
   useLayoutEffect(() => {
-    rasterScaleRef.current ??= viewRef.current.k;
     const stage = stageRef.current;
-    if (stage && rasterFrameRef.current === null && !stage.classList.contains(STAGE_COMPOSITED_CLASS)) {
-      stage.classList.add(STAGE_COMPOSITED_CLASS);
-    }
+    if (stage && !stage.classList.contains(STAGE_COMPOSITED_CLASS)) stage.classList.add(STAGE_COMPOSITED_CLASS);
   });
-  useEffect(
-    () => () => {
-      if (rasterFrameRef.current !== null) cancelAnimationFrame(rasterFrameRef.current);
-      rasterFrameRef.current = null;
-    },
-    [],
-  );
   useEffect(() => {
     const viewport = viewportElement;
     if (!viewport) return;
@@ -210,16 +197,26 @@ export function usePanZoom(
     [],
   );
 
+  // One animation is held for the stage's lifetime: cancelling it re-layerizes the stage, and Chrome
+  // then drops its composited layer and builds a new one (#466). Chrome still re-rasters the kept
+  // layer at the new scale once the value stops changing, so a settled zoom is sharp.
+  const holdStageTransform = useCallback((stage: HTMLElement, transform: string) => {
+    const keyframes = [{ transform }, { transform }];
+    const animation = stageAnimationRef.current;
+    if (animation && (animation.effect as KeyframeEffect | null)?.target === stage) {
+      (animation.effect as KeyframeEffect).setKeyframes(keyframes);
+      return;
+    }
+    animation?.cancel();
+    stageAnimationRef.current = stage.animate(keyframes, { duration: Infinity, fill: "forwards" });
+  }, []);
+
   const writeStage = useCallback(() => {
     const stage = stageRef.current;
     if (!stage) return;
     notifyView(false);
     const { x, y, k } = viewRef.current;
     const transform = `translate(${x}px, ${y}px) scale(${k})`;
-    if (rasterFrameRef.current !== null) {
-      cancelAnimationFrame(rasterFrameRef.current);
-      rasterFrameRef.current = null;
-    }
     if (!stage.classList.contains(STAGE_COMPOSITED_CLASS)) stage.classList.add(STAGE_COMPOSITED_CLASS);
     if (gestureShieldRef.current?.hidden) gestureShieldRef.current.hidden = false;
     // Mid-gesture frames go through a held Web Animation rather than style.transform: Chrome
@@ -229,10 +226,8 @@ export function usePanZoom(
       stage.style.transform = transform;
       return;
     }
-    const keyframes = [{ transform }, { transform }];
-    if (stageAnimationRef.current) (stageAnimationRef.current.effect as KeyframeEffect).setKeyframes(keyframes);
-    else stageAnimationRef.current = stage.animate(keyframes, { duration: Infinity, fill: "forwards" });
-  }, [stageRef, notifyView]);
+    holdStageTransform(stage, transform);
+  }, [stageRef, notifyView, holdStageTransform]);
 
   const commitView = useCallback((notify = true) => {
     if (settleTimerRef.current !== null) {
@@ -246,26 +241,12 @@ export function usePanZoom(
     const { x, y, k } = viewRef.current;
     const stage = stageRef.current;
     if (stage) {
-      stage.style.transform = `translate(${x}px, ${y}px) scale(${k})`;
-      // A will-change layer keeps the scale of its last raster, so a zoom would stay blurry: drop the
-      // promotion for one frame to repaint at the new scale, then re-promote. A pure pan skips this.
-      if (k !== rasterScaleRef.current) {
-        rasterScaleRef.current = k;
-        stage.classList.remove(STAGE_COMPOSITED_CLASS);
-        if (rasterFrameRef.current !== null) cancelAnimationFrame(rasterFrameRef.current);
-        // Two frames: a callback queued outside a frame runs before the next style/paint, so a single
-        // rAF would restore the class before the browser ever rendered the unpromoted stage.
-        rasterFrameRef.current = requestAnimationFrame(() => {
-          rasterFrameRef.current = requestAnimationFrame(() => {
-            rasterFrameRef.current = null;
-            stage.classList.add(STAGE_COMPOSITED_CLASS);
-          });
-        });
-      }
+      const transform = `translate(${x}px, ${y}px) scale(${k})`;
+      // The inline value is the fallback without Web Animations and once the hook unmounts.
+      stage.style.transform = transform;
+      if (stageAnimationRef.current) holdStageTransform(stage, transform);
     }
     if (gestureShieldRef.current) gestureShieldRef.current.hidden = true;
-    stageAnimationRef.current?.cancel();
-    stageAnimationRef.current = null;
     notifyView(true);
     setPanX(x);
     setPanY(y);
@@ -274,7 +255,7 @@ export function usePanZoom(
     if (!notify || !onViewportChangeRef.current || !viewport) return;
     const { width, height } = viewport.getBoundingClientRect();
     if (width > 0 && height > 0) onViewportChangeRef.current(viewToViewport({ x, y, k }, width, height));
-  }, [stageRef, viewportRef, notifyView]);
+  }, [stageRef, viewportRef, notifyView, holdStageTransform]);
 
   // Tracks every currently-down pointer by id so a second touch landing mid-drag is recognized as
   // the start of a pinch rather than treated as an unrelated pan. Two-finger touch pinch normally
@@ -1081,6 +1062,14 @@ export function usePanZoom(
 
   }, [restoreRevision, restoreX, restoreY, restoreZoom, options.frameKey, options.selectedNodeId, viewportRef, viewportElement, commitView, stablePointerMove, stablePointerUp, releasePointers, stageRef, stableLostCapture]);
 
+  useEffect(
+    () => () => {
+      stageAnimationRef.current?.cancel();
+      stageAnimationRef.current = null;
+    },
+    [],
+  );
+
   // Covers the case handlePointerUp's own cleanup can't: the component unmounting mid-gesture
   // (route change, conditional render) before every pointer has lifted, which would otherwise
   // leave these window listeners attached and still calling setState after unmount.
@@ -1094,7 +1083,6 @@ export function usePanZoom(
       window.removeEventListener("pointercancel", stablePointerUp);
       window.removeEventListener("lostpointercapture", stableLostCapture);
       releasePointers();
-      stageAnimationRef.current?.cancel();
       pointers.clear();
       suppressed.clear();
       candidates.clear();

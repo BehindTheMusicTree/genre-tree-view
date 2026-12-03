@@ -198,8 +198,10 @@ pnpm workspace with two members:
   Starting and ending input never changes `pointer-events` on the stage's descendants.
   The stage stays on its own compositor layer (`gtv-stage--composited`, `will-change: transform`)
   from the first commit where it is attached (even when it mounts after the hook, #448), so a gesture only moves an existing layer instead of rasterizing a fresh one before
-  its first frame (#444). A commit that changes the scale drops the promotion for one frame so the
-  layer re-rasters sharp at the new scale; a pure pan never re-rasters.
+  its first frame (#444). Gesture frames and the commit write the transform through one held Web
+  Animation that is never cancelled while the hook is mounted: cancelling it, or dropping the
+  promotion, makes Chrome replace the stage's layer (#466). Chrome re-rasters the kept layer sharp
+  at the new scale once a zoom settles; a pure pan never re-rasters.
   The viewport behaves the same way (#451): the hook mirrors the attached viewport element into
   state, so the shield, wheel/touch listeners, resize observer and click suppression bind to a
   viewport that mounts after the hook and rebind if the element is swapped.
