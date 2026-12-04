@@ -15,8 +15,8 @@ import { frame, matrix, touch, viewportSelector } from "../gesture-geometry";
 // Desktop Chromium does not split the stage, headless or on a real GPU, with Pixel 5 emulation and
 // Android compositor flags, even with 1 113 px labels: the browser/ projects cannot see the cause.
 // This guard runs on Android Chrome and asserts on the cause: no wheel element larger than the viewport
-// may be composited for overlap. Viewport-sized ones (gesture shield, floating controls) are cheap to
-// raster; host content painted after the stage overlaps it whatever the labels, so it is not counted.
+// may be composited for overlap, measured in device pixels as LayerTree reports them. Viewport-sized
+// ones (gesture shield, floating controls, the screen-label overlay) are cheap to raster; host content painted after the stage overlaps it whatever the labels, so it is not counted.
 
 interface Layer { layerId: string; backendNodeId?: number; width: number; height: number; drawsContent: boolean }
 
@@ -78,7 +78,8 @@ test("no oversized wheel layer is composited for overlap after a pinch", async (
   await page.waitForTimeout(2000);
   expect(layers.length, "LayerTree reported no layer tree").toBeGreaterThan(0);
 
-  const viewport = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }));
+  // LayerTree reports layer bounds in device pixels.
+  const viewport = await page.evaluate(() => ({ width: Math.ceil(innerWidth * devicePixelRatio), height: Math.ceil(innerHeight * devicePixelRatio) }));
   const large = layers.filter((layer) => layer.drawsContent && (layer.width > viewport.width || layer.height > viewport.height));
   const rows = await Promise.all(large.map(async (layer) => {
     const { compositingReasonIds = [] } = await cdp.send("LayerTree.compositingReasons", { layerId: layer.layerId });
