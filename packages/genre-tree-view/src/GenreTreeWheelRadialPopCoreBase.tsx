@@ -26,7 +26,6 @@ import {
   computePopRadialLayout,
   coreRadiusOfDepth,
   getRadialPointOnCircle,
-
   measureRadialLabelBounds,
   renderRootLabels,
   measureWedge,

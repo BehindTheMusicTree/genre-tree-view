@@ -33,8 +33,14 @@ export function mountRadialScreenLabels(
       const handler = owner.on(event);
       if (handler) group.on(event, handler.bind(this));
     }
-    owner.on("mouseenter.label", () => group.classed("gtv-label-owner-hover", true))
-      .on("mouseleave.label", () => group.classed("gtv-label-owner-hover", false));
+    // The label is no longer inside the owner, so keep it revealed briefly to let the pointer reach it.
+    let hideTimer: number | undefined;
+    owner.on("mouseenter.label", () => {
+      window.clearTimeout(hideTimer);
+      group.classed("gtv-label-owner-hover", true);
+    }).on("mouseleave.label", () => {
+      hideTimer = window.setTimeout(() => group.classed("gtv-label-owner-hover", false), 150);
+    });
   });
 
   let base: PanZoomView | undefined;
