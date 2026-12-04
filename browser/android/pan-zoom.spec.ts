@@ -1,12 +1,11 @@
 import type { Page, CDPSession } from "@playwright/test";
 import { test, expect } from "./fixture";
-import { viewportSelector, frame, matrix, touch, dragTarget, background } from "../gesture-geometry";
+import { viewportSelector, frame, matrices, matrix, touch, dragTarget, background } from "../gesture-geometry";
 
 async function stable(page: Page) {
   let previous = await matrix(page);
   await expect.poll(async () => {
-    for (let i = 0; i < 12; i++) await frame(page);
-    const current = await matrix(page);
+    const current = (await matrices(page, 12))[12];
     const same = JSON.stringify(current) === JSON.stringify(previous);
     previous = current;
     return same;
@@ -28,6 +27,10 @@ async function pinch(page: Page, cdp: CDPSession, point: { x: number; y: number 
   }
 }
 const selected = (page: Page) => new URL(page.url()).searchParams.get("genre");
+const genreAt = (page: Page, point: { x: number; y: number }) => page.evaluate(({ x, y }) => {
+  const owner = document.elementFromPoint(x, y)?.closest<HTMLElement | SVGElement>("[data-gtv-node-id], [id^='group-']");
+  return owner?.dataset.gtvNodeId ?? owner?.id.slice("group-".length);
+}, point);
 
 test.beforeEach(async ({ androidPage: page }) => {
   await page.goto("http://127.0.0.1:4173/");
@@ -44,7 +47,7 @@ test("background drag preserves scale and transform through pause and release", 
   const moved = await stable(page);
   expect(moved.x).toBeGreaterThan(before.x + 20);
   expect(moved.k).toBeCloseTo(before.k);
-  for (let i = 0; i < 30; i++) { await frame(page); expect(await matrix(page)).toEqual(moved); }
+  for (const sample of await matrices(page, 30)) expect(sample).toEqual(moved);
   await touch(cdp, "touchEnd", []);
   await expect(page.locator(".gtv-gesture-shield")).toBeHidden();
   expect(await stable(page)).toEqual(moved);
@@ -70,7 +73,7 @@ for (const selector of [".gtv-wheel-chip[id]", "g.node .gtv-node-label:not(.gtv-
     }
     await expect.poll(() => dragTarget(page, selector)).not.toBeNull();
     const point = (await dragTarget(page, selector))!;
-    const id = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest("[id^='group-']")?.id.slice(6), point);
+    const id = await genreAt(page, point);
     expect(id).toBeTruthy();
     const before = await matrix(page);
     await drag(page, cdp, point);
@@ -79,7 +82,7 @@ for (const selector of [".gtv-wheel-chip[id]", "g.node .gtv-node-label:not(.gtv-
     expect((await stable(page)).x).toBeGreaterThan(before.x);
     expect(selected(page)).toBeNull();
     const destination = { x: point.x + 40, y: point.y + 24 };
-    expect(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest("[id^='group-']")?.id.slice(6), destination)).toBe(id);
+    expect(await genreAt(page, destination)).toBe(id);
     await touch(cdp, "touchStart", [{ ...destination, id: 1 }]);
     await touch(cdp, "touchEnd", []);
     await expect.poll(() => selected(page)).toBe(id);

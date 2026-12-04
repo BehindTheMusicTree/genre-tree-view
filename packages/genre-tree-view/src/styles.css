@@ -23,12 +23,14 @@
   pointer-events: none;
 }
 
+.gtv-label-owner-hover .gtv-node-label--hidden,
 .node:hover .gtv-node-label--hidden {
   opacity: 1;
   pointer-events: all;
 }
 
 /* --gtv-node-fill is set inline on each pop-subtree node group (see pop-core-radial-layout.ts). */
+.gtv-label-owner-hover > text.gtv-node-label,
 .node:hover > text.gtv-node-label,
 .gtv-root-label:hover > text.gtv-node-label:not(.gtv-node-label--hidden) {
   fill: var(--gtv-node-fill);
@@ -1469,4 +1471,27 @@ nav.gtv-wheel-breadcrumb {
   .gtv-info-panel-section-toggle {
     min-height: var(--layout-touch-target, 2.75rem);
   }
+}
+
+
+/* The viewport clips the moving overlay. Its own overflow stays visible so panning
+   can reveal labels that lay outside the previous settled view. */
+.gtv-wheel-screen-labels {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+
+/* Opacity-zero SVG text can still split the overlay into oversized overlap layers. */
+.gtv-wheel-screen-labels .gtv-node-label--hidden {
+  visibility: hidden;
+}
+
+.gtv-wheel-screen-labels :is(.gtv-label-owner-hover, .node:hover) .gtv-node-label--hidden {
+  visibility: visible;
 }

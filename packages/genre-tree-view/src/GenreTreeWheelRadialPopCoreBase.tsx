@@ -26,7 +26,6 @@ import {
   computePopRadialLayout,
   coreRadiusOfDepth,
   getRadialPointOnCircle,
-  hideCollidingLabels,
   measureRadialLabelBounds,
   renderRootLabels,
   measureWedge,
@@ -48,6 +47,7 @@ import {
 } from "./radial-wheel-geometry";
 import { FloatingControls } from "./FloatingControls";
 import { useExposeNodeStyleResolver } from "./use-expose-node-style";
+import { mountRadialScreenLabels } from "./radial-screen-labels";
 import { usePanZoom, type PanZoomView } from "./use-pan-zoom";
 import { queryTreeContentElements } from "./zoom-pan";
 import { useNodeInfoPanel } from "./use-node-info-panel";
@@ -364,10 +364,7 @@ export function WheelRadialPopCoreCore({
     onNodeHoverRef.current = onNodeHover;
   });
   const { zoomScale } = panZoom;
-  const zoomScaleRef = useRef(zoomScale);
-  useEffect(() => {
-    zoomScaleRef.current = zoomScale;
-  });
+  const screenLabelsRef = useRef<SVGSVGElement>(null);
   const wheelCircleRef = useRef<HTMLDivElement>(null);
   const centerChipRef = useRef<HTMLButtonElement>(null);
   const regionLabelRef = useRef<HTMLDivElement>(null);
@@ -760,7 +757,7 @@ export function WheelRadialPopCoreCore({
   }, [effectiveTopRootId]);
 
   useEffect(() => {
-    if (!popSvgRef.current) return;
+    if (!popSvgRef.current || !screenLabelsRef.current) return;
 
     const svg = d3.select(popSvgRef.current);
     svg.selectAll("*").remove();
@@ -1028,7 +1025,6 @@ export function WheelRadialPopCoreCore({
         };
       }),
     ], wheelItemCountRange);
-    hideCollidingLabels(d3, originGroup, wheelItemCountRange, zoomScaleRef.current);
     // A root's name usually spills past its chip, so the label itself forwards clicks to the chip.
     originGroup
       .selectAll<SVGGElement, RootLabelDatum>("g.gtv-root-label")
@@ -1041,7 +1037,9 @@ export function WheelRadialPopCoreCore({
         chip?.click();
       })
       .on("dblclick", (_event, d) => chipClickRef.current.doubleClick(() => focusOnNodeRef.current(d.id)));
+    return mountRadialScreenLabels(originGroup, screenLabelsRef.current, wheelItemCountRange, subscribeView);
   }, [
+    subscribeView,
     centerNode,
     centerHasPopDisc,
     centerChipDiameter,
@@ -1072,15 +1070,6 @@ export function WheelRadialPopCoreCore({
     wheelItemCountRange,
     panel?.node.id,
   ]);
-
-  // Re-places dot labels once a zoom gesture settles, so the set of named nodes follows the zoom
-  // like place names on a map — kept out of the render effect above, which must not re-mount on zoom.
-  useEffect(() => {
-    const timeout = setTimeout(() => {
-      if (popSvgRef.current) hideCollidingLabels(d3, d3.select(popSvgRef.current), wheelItemCountRange, zoomScale);
-    }, LABEL_RELAYOUT_DEBOUNCE_MS);
-    return () => clearTimeout(timeout);
-  }, [zoomScale, wheelItemCountRange]);
 
   // Google Maps-style region label: once pan/zoom settles with the viewport center inside a ring
   // root's sector whose own chip is off-screen, names that root in an empty spot. Kept in place
@@ -1474,6 +1463,8 @@ export function WheelRadialPopCoreCore({
         )}
       </div>
 
+
+      <svg ref={screenLabelsRef} className="gtv-wheel-screen-labels" />
 
       {onFocusChange && focusNodeId !== null && (
         <Breadcrumb
