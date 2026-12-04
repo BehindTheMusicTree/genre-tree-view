@@ -3,10 +3,19 @@ import type { Page, CDPSession } from "@playwright/test";
 export const viewportSelector = ".gtv-wheel-container";
 const stageSelector = `${viewportSelector} > div:first-child`;
 export const frame = (page: Page) => page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
-export const matrix = (page: Page) => page.locator(stageSelector).evaluate((stage) => {
-  const m = new DOMMatrixReadOnly(getComputedStyle(stage).transform);
-  return { x: m.e, y: m.f, k: m.a };
-});
+export const matrices = (page: Page, frames: number) => page.locator(stageSelector).evaluate(async (stage, frames) => {
+  const sample = () => {
+    const m = new DOMMatrixReadOnly(getComputedStyle(stage).transform);
+    return { x: m.e, y: m.f, k: m.a };
+  };
+  const result = [sample()];
+  for (let i = 0; i < frames; i++) {
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    result.push(sample());
+  }
+  return result;
+}, frames);
+export const matrix = async (page: Page) => (await matrices(page, 0))[0];
 export const touch = (cdp: CDPSession, type: "touchStart" | "touchMove" | "touchEnd" | "touchCancel", points: { x: number; y: number; id: number }[]) =>
   cdp.send("Input.dispatchTouchEvent", { type, touchPoints: points });
 

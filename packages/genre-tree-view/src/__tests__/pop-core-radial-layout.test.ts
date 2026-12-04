@@ -924,6 +924,9 @@ describe("renderPopSubtree dot + label nodes", () => {
       return unsubscribe;
     });
     expect(origin.selectAll("text").empty()).toBe(true);
+    expect(Array.from(overlay.querySelectorAll<SVGGElement>("[data-gtv-node-id]"), (group) => group.dataset.gtvNodeId)).toEqual(
+      origin.selectAll<SVGGElement, unknown>("g.node").nodes().map((group) => group.id.slice("group-".length)),
+    );
     const texts = overlay.querySelectorAll("text");
     expect(texts).toHaveLength(3);
     const label = texts[0];

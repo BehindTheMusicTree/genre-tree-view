@@ -99,6 +99,63 @@ for (const selector of [".gtv-wheel-chip", "g.node .gtv-node-label:not(.gtv-node
   });
 }
 
+test("hovering a dot reveals its collision-hidden label", async ({ page, isMobile }) => {
+  test.skip(isMobile, "requires mouse hover");
+  const target = await page.locator(".gtv-wheel-screen-labels [data-gtv-node-id] .gtv-node-label--hidden").evaluateAll((labels) => {
+    for (const label of labels) {
+      const id = label.parentElement?.getAttribute("data-gtv-node-id");
+      const owner = document.getElementById(`group-${id}`);
+      const dot = owner?.querySelector(".gtv-node-dot");
+      if (!dot) continue;
+      const { x, y, width, height } = dot.getBoundingClientRect();
+      const point = { x: x + width / 2, y: y + height / 2 };
+      if (owner?.contains(document.elementFromPoint(point.x, point.y))) return { id, ...point };
+    }
+    throw new Error("No hoverable dot with a hidden label");
+  });
+  const label = page.locator(`[data-gtv-node-id="${target.id}"] .gtv-node-label`);
+  await expect(label).toHaveCSS("visibility", "hidden");
+  await expect(label).toHaveCSS("pointer-events", "none");
+  await page.mouse.move(target.x, target.y);
+  await expect(label).toHaveCSS("visibility", "visible");
+  await expect(label).toHaveCSS("pointer-events", "all");
+  await page.mouse.move(0, 0);
+  await expect(label).toHaveCSS("visibility", "hidden");
+});
+
+test("a pan brings a projected label from outside the settled viewport into view", async ({ page, isMobile }) => {
+  test.skip(isMobile, "uses a desktop wheel zoom and mouse drag");
+  const viewport = page.locator(viewportSelector);
+  const rect = (await viewport.boundingBox())!;
+  await page.mouse.move(rect.x + rect.width / 2, rect.y + rect.height / 2);
+  const before = await matrix(page);
+  await page.mouse.wheel(0, -800);
+  await expect.poll(async () => (await matrix(page)).k).toBeGreaterThan(before.k * 2);
+  await expect(page.locator(".gtv-gesture-shield")).toBeHidden();
+  const label = await viewport.evaluate((element) => {
+    const view = element.getBoundingClientRect();
+    const labels = element.querySelectorAll(".gtv-wheel-screen-labels [data-gtv-node-id] .gtv-node-label:not(.gtv-node-label--hidden)");
+    for (const text of labels) {
+      const box = text.getBoundingClientRect();
+      const y = box.top + box.height / 2;
+      if (box.right < view.left - 4 && box.left > view.left - 200 && y > view.top + 50 && y < Math.min(view.bottom, innerHeight) - 50) {
+        return { id: text.parentElement!.getAttribute("data-gtv-node-id"), targetX: box.left + box.width / 2, y, dx: Math.ceil(view.left + 64 - box.left) };
+      }
+    }
+    throw new Error("No projected label just outside the wheel viewport");
+  });
+
+  const point = await background(page);
+  await page.mouse.move(point.x, point.y);
+  await page.mouse.down();
+  await page.mouse.move(point.x + label.dx, point.y, { steps: 12 });
+  await page.mouse.up();
+  await expect(page.locator(".gtv-gesture-shield")).toBeHidden();
+  const hit = await page.evaluate(({ targetX, y, dx }) =>
+    document.elementFromPoint(targetX + dx, y)?.closest("[data-gtv-node-id]")?.getAttribute("data-gtv-node-id"), label);
+  expect(hit).toBe(label.id);
+});
+
 test("pinch starting on content captures both fingers and cancellation ends the gesture", async ({ page, context, isMobile }) => {
   test.skip(!isMobile, "CDP touch gesture");
   const cdp = await context.newCDPSession(page);

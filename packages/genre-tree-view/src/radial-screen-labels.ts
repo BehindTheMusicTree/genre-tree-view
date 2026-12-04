@@ -1,6 +1,7 @@
 import * as d3 from "d3";
 import { hideCollidingLabels } from "./pop-core-radial-layout";
 import type { ItemCountRange } from "./constants";
+import type { GenreTreeNode } from "./types";
 import type { PanZoomView, UsePanZoomResult } from "./use-pan-zoom";
 
 /** The pivot of the radial stage sits at 50% of each viewport dimension. Store the
@@ -26,6 +27,7 @@ export function mountRadialScreenLabels(
       owner.attr("class", "gtv-root-label-anchor");
       return;
     }
+    group.attr("data-gtv-node-id", (owner.datum() as d3.HierarchyNode<GenreTreeNode>).data.id);
     // Both targets share the node's deferred-click state and its original panel anchor.
     for (const event of ["click", "dblclick", "pointerenter", "mouseenter", "mouseleave"]) {
       const handler = owner.on(event);

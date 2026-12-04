@@ -229,6 +229,8 @@ The collision solver and fit envelopes share stage coordinates. At each settled 
 renderer projects label anchors around the wheel pivot and sets font sizes in screen
 pixels. Between placements a single relative transform follows the live stage view.
 This keeps large inverse-scaled fonts out of the composited stage on Android (#471).
+The overlay uses hidden visibility for collision-culled text until its owner is hovered.
+This keeps those text chunks from splitting the overlay during pinch settle.
 
 Radial Fit to frame measures natural node/label envelopes emitted by the layout, plus
 links and the wheel circle. The pop/core wheel also includes labels placed at the

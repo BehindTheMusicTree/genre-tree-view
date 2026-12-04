@@ -1486,3 +1486,12 @@ nav.gtv-wheel-breadcrumb {
   transform-origin: 0 0;
   will-change: transform;
 }
+
+/* Opacity-zero SVG text can still split the overlay into oversized overlap layers. */
+.gtv-wheel-screen-labels .gtv-node-label--hidden {
+  visibility: hidden;
+}
+
+.gtv-wheel-screen-labels :is(.gtv-label-owner-hover, .node:hover) .gtv-node-label--hidden {
+  visibility: visible;
+}
