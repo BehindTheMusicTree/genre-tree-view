@@ -110,6 +110,15 @@ test("pinch starting on content captures both fingers and cancellation ends the 
     }
     throw new Error("No visible chip for content-start pinch");
   });
+  // The text anchor expressed in the wheel's coordinates follows both fingers until settlement.
+  const labelAnchor = () => page.locator(".gtv-wheel-screen-labels .gtv-root-label text").first().evaluate((element) => {
+    const text = element as SVGTextElement;
+    const origin = document.querySelector<SVGGElement>(".gtv-wheel-pop-layer > g")!;
+    const anchor = new DOMPoint(text.x.baseVal[0].value, text.y.baseVal[0].value)
+      .matrixTransform(text.getScreenCTM()!).matrixTransform(origin.getScreenCTM()!.inverse());
+    return { x: anchor.x, y: anchor.y };
+  });
+  const start = await labelAnchor();
   const before = await matrix(page);
   await touch(cdp, "touchStart", [{ ...point, id: 1 }]);
   await touch(cdp, "touchStart", [{ ...point, id: 1 }, { x: point.x + 30, y: point.y + 30, id: 2 }]);
@@ -118,6 +127,9 @@ test("pinch starting on content captures both fingers and cancellation ends the 
     await frame(page);
   }
   expect((await matrix(page)).k).toBeGreaterThan(before.k);
+  const held = await labelAnchor();
+  const liveScale = (await matrix(page)).k;
+  expect(Math.hypot(held.x - start.x, held.y - start.y) * liveScale).toBeLessThan(1);
   await touch(cdp, "touchEnd", [{ x: point.x + 55, y: point.y + 55, id: 2 }]);
   const oneFinger = await matrix(page);
   await touch(cdp, "touchMove", [{ x: point.x + 35, y: point.y + 35, id: 1 }]);

@@ -891,9 +891,8 @@ export function renderPopSubtree(
     const deferredClick = createDeferredClick();
     group.on("click", (event: MouseEvent) => {
       if (reparentingNodeId) return;
-      const element = event.currentTarget as Element;
       deferredClick.schedule(
-        () => onNodeClick?.(d.data, event, element),
+        () => onNodeClick?.(d.data, event, this),
         () => onNodeDoubleClick?.(d.data),
       );
     });
@@ -941,7 +940,7 @@ function layoutRadialLabels<E extends SVGElement>(
         getDotLabelGeometry(d.x!, d.data.name, d.data.itemCount, itemCountRange, zoomScale),
       ]),
   );
-  const roots = container.selectAll<SVGGElement, RootLabelDatum>("g.gtv-root-label");
+  const roots = container.selectAll<SVGGElement, RootLabelDatum>("g.gtv-root-label, g.gtv-root-label-anchor");
   const rootGeometryById = new Map(
     roots.data().map((d) => {
       const fontSize = calculateRootLabelFontSize(
@@ -1025,6 +1024,13 @@ export function hideCollidingLabels<E extends SVGElement>(
   container: d3.Selection<E, unknown, null, undefined>,
   itemCountRange: ItemCountRange,
   zoomScale: number,
+  paint: (owner: SVGGElement, x: number, y: number, anchor: string, fontSize: number, hidden: boolean) => void =
+    (owner, x, y, anchor, fontSize, hidden) => {
+      d3Lib.select(owner).select(".gtv-node-label")
+        .attr("x", x).attr("y", y).attr("text-anchor", anchor)
+        .style("font-size", `${fontSize}px`)
+        .classed("gtv-node-label--hidden", hidden);
+    },
 ): void {
   const { nodes, roots, geometryById, rootGeometryById, placement } =
     layoutRadialLabels(d3Lib, container, itemCountRange, zoomScale);
@@ -1032,26 +1038,12 @@ export function hideCollidingLabels<E extends SVGElement>(
     const { candidates, fontSize } = rootGeometryById.get(d.id)!;
     const index = placement.get(`root:${d.id}`)!;
     const candidate = candidates[Math.max(index, 0)];
-    d3Lib
-      .select(this)
-      .select(".gtv-node-label")
-      .attr("x", candidate.x)
-      .attr("y", candidate.y)
-      .attr("text-anchor", candidate.anchor)
-      .style("font-size", `${fontSize}px`)
-      .classed("gtv-node-label--hidden", index < 0 && !d.alwaysShown);
+    paint(this, candidate.x, candidate.y, candidate.anchor, fontSize, index < 0 && !d.alwaysShown);
   });
   nodes.each(function (d) {
     const { candidates, fontSize } = geometryById.get(d.data.id)!;
     const index = placement.get(d.data.id) ?? -1;
     const candidate = candidates[Math.max(index, 0)];
-    d3Lib
-      .select(this)
-      .select(".gtv-node-label")
-      .attr("x", candidate.x)
-      .attr("y", candidate.y)
-      .attr("text-anchor", candidate.anchor)
-      .style("font-size", `${fontSize}px`)
-      .classed("gtv-node-label--hidden", index < 0);
+    paint(this, candidate.x, candidate.y, candidate.anchor, fontSize, index < 0);
   });
 }

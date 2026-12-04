@@ -1,6 +1,6 @@
 import type { CDPSession, Page } from "@playwright/test";
 import { test, expect } from "./fixture";
-import { background, frame, matrix, touch, viewportSelector } from "../gesture-geometry";
+import { frame, matrix, touch, viewportSelector } from "../gesture-geometry";
 
 // Missing overlay and white tiles during a pinch (#471). On Android Chrome 158 (Redmi Note 9 Pro, Grow
 // and the playground alike), the composited stage (will-change plus the held transform animation of
@@ -44,7 +44,11 @@ async function owner(cdp: CDPSession, backendNodeId?: number) {
 }
 
 async function pinchIn(page: Page, cdp: CDPSession) {
-  const point = await background(page);
+  const point = await page.locator(viewportSelector).evaluate((viewport) => {
+    const rect = viewport.getBoundingClientRect();
+    return { x: (Math.max(0, rect.left) + Math.min(innerWidth, rect.right)) / 2,
+      y: (Math.max(0, rect.top) + Math.min(innerHeight, rect.bottom)) / 2 };
+  });
   await touch(cdp, "touchStart", [{ x: point.x - 80, y: point.y, id: 1 }, { x: point.x + 80, y: point.y, id: 2 }]);
   for (let step = 1; step <= 12; step++) {
     await touch(cdp, "touchMove", [{ x: point.x - 80 + step * 5, y: point.y, id: 1 }, { x: point.x + 80 - step * 5, y: point.y, id: 2 }]);
@@ -64,7 +68,13 @@ test("no oversized wheel layer is composited for overlap after a pinch", async (
   await cdp.send("DOM.getDocument", { depth: -1 });
   await cdp.send("LayerTree.enable");
   // LayerTree reports nothing until the tree changes; the pinch also takes the labels to their largest.
+  const fitted = (await matrix(page)).k;
+  await page.getByRole("button", { name: "Zoom in", exact: true }).tap();
+  await expect.poll(async () => (await matrix(page)).k).toBeGreaterThan(fitted);
+  await expect(page.locator(".gtv-gesture-shield")).toBeHidden();
+  const before = (await matrix(page)).k;
   await pinchIn(page, cdp);
+  await expect.poll(async () => (await matrix(page)).k).toBeLessThan(before);
   await page.waitForTimeout(2000);
   expect(layers.length, "LayerTree reported no layer tree").toBeGreaterThan(0);
 

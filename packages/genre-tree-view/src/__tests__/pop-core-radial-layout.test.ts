@@ -1,3 +1,5 @@
+import { mountRadialScreenLabels } from "../radial-screen-labels";
+import type { PanZoomViewListener } from "../use-pan-zoom";
 import { placeLabels } from "@behindthemusictree/ui";
 import * as d3 from "d3";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -905,6 +907,45 @@ describe("renderPopSubtree dot + label nodes", () => {
     hideCollidingLabels(d3, svg, range, 0.7);
     expect(svg.select("text.gtv-node-label").style("font-size")).not.toBe(smallLabel);
     expect(envelopes()).toEqual(initial);
+  });
+
+  it("projects fitted labels once and follows a live pinch until the next placement", () => {
+    const origin = createSvg();
+    const overlay = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    document.body.appendChild(overlay);
+    const range = getItemCountRange(nodes);
+    renderPopSubtree(d3, origin, computePopRadialLayout(d3, buildPopHierarchy(d3, nodes), 90, 1000), "#123456", null, [], noopCallbacks, range);
+    renderRootLabels(origin, [{ id: "center", name: "Center", x: 0, y: 0, radius: 20, itemCount: 3 }], range);
+    let update!: PanZoomViewListener;
+    const unsubscribe = vi.fn();
+    const cleanup = mountRadialScreenLabels(origin, overlay, range, (listener) => {
+      update = listener;
+      update({ x: 10, y: 20, k: 0.02 }, true);
+      return unsubscribe;
+    });
+    expect(origin.selectAll("text").empty()).toBe(true);
+    const texts = overlay.querySelectorAll("text");
+    expect(texts).toHaveLength(3);
+    const label = texts[0];
+    const px = parseFloat(label.style.fontSize);
+    expect(px).toBeGreaterThan(0);
+    expect(px).toBeLessThan(40);
+    const startX = label.getAttribute("x");
+    update({ x: 24, y: 49, k: 0.04 }, false);
+    expect(overlay.style.transform).toBe("translate(4px, 9px) scale(2)");
+    expect(label.getAttribute("x")).toBe(startX);
+    update({ x: 24, y: 49, k: 0.04 }, true);
+    expect(overlay.style.transform).toBe("translate(0px, 0px) scale(1)");
+    expect(label.getAttribute("x")).not.toBe(startX);
+    expect(parseFloat(label.style.fontSize)).toBeCloseTo(px);
+    const settledX = Number(label.getAttribute("x"));
+    Object.defineProperty(overlay.parentElement!, "clientWidth", { configurable: true, value: 500 });
+    update({ x: 24, y: 49, k: 0.04 }, true);
+    expect(Number(label.getAttribute("x")) - settledX).toBeCloseTo(10);
+    Reflect.deleteProperty(overlay.parentElement!, "clientWidth");
+    cleanup();
+    expect(unsubscribe).toHaveBeenCalledOnce();
+    expect(overlay.childElementCount).toBe(0);
   });
 
   it("fills each node from nodeFillOf instead of the sector-wide color when given", () => {
