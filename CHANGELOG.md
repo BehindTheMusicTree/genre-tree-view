@@ -3,6 +3,13 @@
 All notable changes to `@behindthemusictree/genre-tree-view` are documented here.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [10.0.11](https://github.com/BehindTheMusicTree/genre-tree-view/compare/v10.0.10...v10.0.11) (2026-12-04)
+
+
+### Bug Fixes
+
+* **radial:** paint wheel labels in viewport coordinates to stop Android tile starvation ([#473](https://github.com/BehindTheMusicTree/genre-tree-view/issues/473)) ([a609ec0](https://github.com/BehindTheMusicTree/genre-tree-view/commit/a609ec063ff1adc5382d5841338b8a48fc948517))
+
 ## [10.0.10](https://github.com/BehindTheMusicTree/genre-tree-view/compare/v10.0.9...v10.0.10) (2026-12-03)
 
 
