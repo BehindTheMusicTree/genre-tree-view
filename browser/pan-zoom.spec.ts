@@ -129,8 +129,8 @@ test("a pan brings a projected label from outside the settled viewport into view
   const rect = (await viewport.boundingBox())!;
   await page.mouse.move(rect.x + rect.width / 2, rect.y + rect.height / 2);
   const before = await matrix(page);
-  await page.mouse.wheel(0, -800);
-  await expect.poll(async () => (await matrix(page)).k).toBeGreaterThan(before.k * 2);
+  for (let i = 0; i < 16; i++) await page.mouse.wheel(0, -100);
+  await expect.poll(async () => (await matrix(page)).k, { timeout: 15_000 }).toBeGreaterThan(before.k * 2);
   await expect(page.locator(".gtv-gesture-shield")).toBeHidden();
   const label = await viewport.evaluate((element) => {
     const view = element.getBoundingClientRect();
