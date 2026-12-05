@@ -195,7 +195,6 @@ re-reads the PR head, recomputes the outcome and ignores an older attempt.
 Building a PR runs its install scripts and build configuration on your machine
 with your user's access: do not replay a contribution you have not reviewed.
 
-Provisioning: the App needs Checks write and Pull requests read on this repository
-only. Its ID is the `ANDROID_REPLAY_APP_ID` repository variable, and its private
-key is the `ANDROID_REPLAY_APP_PRIVATE_KEY` secret of the `android-replay`
-environment, which only `main` can deploy to.
+The check is written by a dedicated GitHub App whose key only `main` can use;
+`docs/android-replay-app.md` gives every registration field and the repository
+settings.
