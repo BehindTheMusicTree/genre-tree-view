@@ -21,6 +21,13 @@ build; `pnpm build`, `pnpm typecheck` and `pnpm lint` cover the workspace.
 coverage thresholds described in `CONTRIBUTING.md`. CI runs build, typecheck, lint
 and coverage. See the package scripts and contributing guide for scoped commands.
 
+A PR to `main` that changes anything beyond documentation and release metadata
+waits for the required `Android / missing tiles` check: a physical replay that only
+a human operator can run (`CONTRIBUTING.md` § Physical Android missing-tile
+regression). Never run `pnpm android:pr`, dispatch `android-replay-publish.yml` or write that
+check yourself. When your PR waits for it, state in the PR description and in
+your final report that it needs an Android replay, with `pnpm android:pr <PR>`.
+
 When reviewing changes, read `.github/skills/code-review/SKILL.md` for
 repository-specific correctness checks. When changing a shared layout or tree
 helper, verify each renderer that consumes it; the outline has its own rendering

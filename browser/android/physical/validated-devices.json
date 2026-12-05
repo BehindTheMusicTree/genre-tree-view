@@ -1,0 +1,14 @@
+{
+  "baseline": {
+    "commit": "067dc249e6680f0b62c87aaa587efe157420e682",
+    "issue": 475,
+    "runs": 3
+  },
+  "devices": [
+    {
+      "model": "Redmi Note 9 Pro",
+      "validated": "2026-12-05",
+      "baselinePeaks": [380, 380, 380]
+    }
+  ]
+}

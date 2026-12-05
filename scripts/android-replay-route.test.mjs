@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parse } from "./ci-route.mjs";
-import { classifyRedmi, isVersionOnlyChange } from "./redmi-route.mjs";
+import { classifyAndroidReplay, isVersionOnlyChange } from "./android-replay-route.mjs";
 
 const z = (...t) => t.join("\0") + "\0";
-const route = (raw, verified) => classifyRedmi(parse(raw), verified);
+const route = (raw, verified) => classifyAndroidReplay(parse(raw), verified);
 const PKG = "packages/genre-tree-view/package.json";
 
 test("documentation only is not required", () => {
@@ -21,8 +21,8 @@ test("source, css, playground, dependencies and build config require the test", 
     "package.json",
     "vite.config.ts",
     "browser/android/physical/pinch-missing-tiles.spec.ts",
-    "scripts/redmi-route.mjs",
-    ".github/workflows/redmi-route.yml",
+    "scripts/android-replay-route.mjs",
+    ".github/workflows/android-replay-route.yml",
   ]) {
     assert.equal(route(z("M", path)).required, true, path);
   }
@@ -35,11 +35,11 @@ test("a mixed diff requires the test", () => {
 });
 test("empty, missing or malformed input requires the test", () => {
   assert.equal(route("").required, true);
-  assert.equal(classifyRedmi(null).required, true);
-  assert.equal(classifyRedmi(undefined).required, true);
+  assert.equal(classifyAndroidReplay(null).required, true);
+  assert.equal(classifyAndroidReplay(undefined).required, true);
   assert.equal(route(z("M")).required, true);
-  assert.equal(classifyRedmi([["M"]]).required, true);
-  assert.equal(classifyRedmi([["", "README.md"]]).required, true);
+  assert.equal(classifyAndroidReplay([["M"]]).required, true);
+  assert.equal(classifyAndroidReplay([["", "README.md"]]).required, true);
 });
 test("a rename from a doc into source requires the test", () => {
   assert.equal(route(z("D", "README.md", "A", "packages/genre-tree-view/src/README.md")).required, true);
@@ -56,7 +56,7 @@ test("verification never exempts a non-version file or a non-modification", () =
   assert.equal(route(z("A", PKG), new Set([PKG])).required, true);
 });
 test("branch or author names never exempt", () => {
-  const r = classifyRedmi([["M", "packages/genre-tree-view/src/index.ts"]], new Set(), { branch: "release-please--branches--main", author: "app/release-please" });
+  const r = classifyAndroidReplay([["M", "packages/genre-tree-view/src/index.ts"]], new Set(), { branch: "release-please--branches--main", author: "app/release-please" });
   assert.equal(r.required, true);
 });
 test("isVersionOnlyChange compares everything except version", () => {
@@ -68,4 +68,8 @@ test("isVersionOnlyChange compares everything except version", () => {
   assert.equal(isVersionOnlyChange(a, "{not json"), false);
   assert.equal(isVersionOnlyChange("", a), false);
   assert.equal(isVersionOnlyChange(a, JSON.stringify({ name: "x", dependencies: { a: "1" } })), false);
+});
+test("adding a validated phone is not required", () => {
+  assert.equal(route(z("M", "browser/android/physical/validated-devices.json")).required, false);
+  assert.equal(route(z("M", "browser/android/physical/recorded-pinch.ts")).required, true);
 });

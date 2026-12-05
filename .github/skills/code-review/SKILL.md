@@ -31,6 +31,9 @@ When reviewing a pull request, check for:
   not just the percentage. A behavioral change should come with updated or new tests in
   `packages/genre-tree-view/src/__tests__/`. If an existing test's expected value encodes the old
   (pre-change) behavior as correct, it should be rewritten, not left passing by coincidence.
+- **Physical Android replay**: a rendering change can pass every desktop and emulator suite and
+  still drop tiles on a phone (#475). If `Android / missing tiles` is waiting, say the PR needs a
+  replay with `pnpm android:pr <PR>`; never treat a pending, missing or stale result as a pass.
 - **Changelog**: use a Conventional Commit PR title that describes the user-facing change.
   Release-please generates the entries for `CHANGELOG.md`.
 - **Git workflow**: branch from `main` and open a pull request with a Conventional Commit title.

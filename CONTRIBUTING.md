@@ -127,14 +127,75 @@ update Chrome during tests. This job initially runs manually/nightly. Promotion 
 a required PR check needs a separate decision after ten consecutive first-attempt
 clean runs, each under 15 minutes.
 
-## Physical Redmi missing-tile regression
+## Physical Android missing-tile regression
 
-Connect one Redmi Note 9 Pro over USB with ADB authorized and Chrome open in
-portrait, and keep it unlocked. Run `pnpm build` then `pnpm test:android:physical`.
-The runner reserves TCP 4174 for the preview and TCP 9334 for Chrome DevTools.
-It opens a fresh playground tab for the recorded pinch without clearing Chrome data.
+`pnpm test:android:physical` replays a pinch recorded on a Redmi Note 9 Pro
+(`browser/android/physical/recorded-pinch.ts`) on a phone connected over USB, and
+counts the missing tiles Chrome reports in its trace. It needs Chrome on Android
+through ADB: iPhones and other browsers do not expose that counter. Connect one
+phone with ADB authorized, unlock it and open Chrome in portrait, then run
+`pnpm build` and `pnpm test:android:physical`. The runner reserves TCP 4174 for the
+preview and TCP 9334 for Chrome DevTools. It opens a fresh playground tab without
+clearing Chrome data.
 
-The check is deliberately red while #475 is open: a valid run on the affected
-build ends with a missing-tile assertion, not a setup, input, or tracing error.
-Per-pass counts are attached under `android-physical-results/`. This command is
-opt-in and is not run by the emulator or desktop browser suites.
+The test is deliberately red while #475 is open: a valid run on the affected build
+ends with a missing-tile assertion, not a setup, input, or tracing error. Per-pass
+counts are attached under `android-physical-results/`. That attachment holds the
+phone's serial number and build fingerprint, so never upload it. The emulator and
+desktop browser suites do not run this test.
+
+### Validated phones
+
+Only phones listed in `browser/android/physical/validated-devices.json` count. A
+phone is validated once its replays of the affected baseline (`067dc24`, #475)
+all show missing tiles. A phone that never drops tiles there would pass every PR
+and prove nothing. With a phone that is not listed, `pnpm android:pr` offers to
+run that qualification; `pnpm android:pr --qualify` runs it directly. On success
+it prints the entry to add in a PR, with its output in the description. A pass on
+the baseline, or a recording that does not replay on that screen, means the phone
+cannot be validated.
+
+### `Android / missing tiles` on pull requests
+
+Every PR to `main` gets an `Android / missing tiles` check on its head commit,
+written by a dedicated GitHub App from `android-replay-route.yml`:
+
+- **Not required** (success) when every changed path is documentation, a skill,
+  release metadata, the validated-phone list or a
+  `packages/genre-tree-view/package.json` change whose only difference is
+  `version` (`scripts/android-replay-route.mjs`). Branch and author names never
+  exempt a PR.
+- **Waiting for an Android replay** (pending) for anything else, including source,
+  CSS, the playground and its fixture, dependencies, build or test configuration,
+  workflows, `scripts/`, unknown paths and mixed diffs. Every new head commit waits
+  again.
+
+The check is required on `main`, so a PR that waits cannot merge, auto-merge
+included, until an operator publishes a replay of that exact commit, on a
+validated phone, with no missing tiles. A replay with missing tiles turns the check
+red. An invalid replay (no phone, setup error, incomplete trace, no render passes,
+no zoom-out, phone not validated) publishes nothing. Agents cannot run this check;
+an agent whose PR waits for it must say so in the PR description and in its report.
+
+To replay a PR, from a clean checkout of `origin/main` with dependencies installed
+and a validated phone connected:
+
+```sh
+git switch --detach origin/main && pnpm install --frozen-lockfile
+pnpm android:pr <PR>          # add --no-publish to measure without publishing
+```
+
+The command shows the diff and the files that run during install or build, and
+asks you to confirm the head commit after review. It builds that commit in a
+temporary worktree without token variables, runs the trusted `main` test against
+the candidate playground and dispatches `android-replay-publish.yml` with a
+whitelisted summary (`scripts/android-replay-evidence.mjs`). The publisher accepts
+only operators listed in the `ANDROID_REPLAY_OPERATORS` repository variable,
+re-reads the PR head, recomputes the outcome and ignores an older attempt.
+Building a PR runs its install scripts and build configuration on your machine
+with your user's access: do not replay a contribution you have not reviewed.
+
+Provisioning: the App needs Checks write and Pull requests read on this repository
+only. Its ID is the `ANDROID_REPLAY_APP_ID` repository variable, and its private
+key is the `ANDROID_REPLAY_APP_PRIVATE_KEY` secret of the `android-replay`
+environment, which only `main` can deploy to.

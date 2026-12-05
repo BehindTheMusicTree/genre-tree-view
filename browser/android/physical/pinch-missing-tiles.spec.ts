@@ -1,10 +1,12 @@
 import { execFileSync } from "node:child_process";
+import { writeFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import { expect, test, type CDPSession } from "@playwright/test";
 import { chromium } from "playwright";
 import { viewportSelector } from "../../gesture-geometry";
 import { pinch } from "./recorded-pinch";
+import validated from "./validated-devices.json";
 
 interface TraceEvent {
   name: string;
@@ -32,11 +34,15 @@ async function replay(cdp: CDPSession, offset: { x: number; y: number }) {
 }
 
 // A fresh tab opened by Android reproduces the captured pinch; reusing the tab can swallow input.
-test("a recorded Redmi zoom-out paints without missing tiles", async () => {
+test("a recorded Android zoom-out paints without missing tiles", async () => {
   const info = test.info();
   const serial = adb("get-serialno");
   const fingerprint = adb("shell", "getprop", "ro.build.fingerprint");
-  expect(adb("shell", "getprop", "ro.product.model"), "Recorded hardware required").toBe("Redmi Note 9 Pro");
+  const model = adb("shell", "getprop", "ro.product.model");
+  // `pnpm android:pr` sets ANDROID_REPLAY_QUALIFY to measure a new phone on the affected baseline.
+  if (!process.env.ANDROID_REPLAY_QUALIFY) {
+    expect(validated.devices.map((device) => device.model), `${model} is not validated; run pnpm android:pr --qualify`).toContain(model);
+  }
   const url = new URL("http://127.0.0.1:4174/");
   url.searchParams.set("view", pinch.view);
   url.searchParams.set("replay", randomUUID());
@@ -100,6 +106,13 @@ test("a recorded Redmi zoom-out paints without missing tiles", async () => {
             contentType: "application/json",
             body: JSON.stringify({ serial, fingerprint, chrome: browser.version(), before, after, elapsed, dataLossOccurred, missing, total, peak }, null, 2),
           });
+          // Sanitized evidence for `pnpm android:pr` (scripts/android-replay-evidence.mjs): no serial or fingerprint.
+          if (process.env.ANDROID_REPLAY_EVIDENCE) {
+            writeFileSync(process.env.ANDROID_REPLAY_EVIDENCE, JSON.stringify({
+              schemaVersion: 1, model, chromeMajor: Number.parseInt(browser.version(), 10), durationMs: elapsed,
+              renderPasses: missing.length, total, peak, beforeScale: before.scale, afterScale: after.scale, dataLossOccurred,
+            }));
+          }
           expect(dataLossOccurred, "Trace must be complete").toBe(false);
           expect(after.scale, "Invalid replay: the wheel did not zoom out").toBeLessThan(before.scale * 0.4);
           expect(missing.length, "Trace must contain render passes with tile counts").toBeGreaterThan(0);

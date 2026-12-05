@@ -1,18 +1,19 @@
-// Decide whether a PR needs the physical Redmi missing-tiles replay (separate from the desktop routing in ci-route.mjs).
+// Decide whether a PR needs the physical Android missing-tiles replay (separate from the desktop routing in ci-route.mjs).
 //
-// `classifyRedmi(changes, verifiedVersionOnly)` takes the `[status, path]` entries produced by `parse()` in
+// `classifyAndroidReplay(changes, verifiedVersionOnly)` takes the `[status, path]` entries produced by `parse()` in
 // ci-route.mjs (`git diff --no-renames -z --name-status`, merge-base to head). It never exempts on branch or author
 // names. Only a short list of documentation and metadata is exempt; everything else, including unknown, empty,
 // malformed or mixed input, requires the test. A package.json is exempt only when the caller has verified, from the
 // base and head contents, that the version field is the sole difference (see isVersionOnlyChange).
 const DOC_FILES = new Set(["README.md", "ARCHITECTURE.md", "CONTRIBUTING.md", "CHANGELOG.md", "AGENTS.md", "CLAUDE.md", "LICENSE"]);
 const DOC_PREFIXES = [".github/skills/", "docs/"];
-const RELEASE_METADATA = new Set([".release-please-manifest.json"]);
-const VERSIONED_MANIFESTS = new Set(["packages/genre-tree-view/package.json"]);
+// The validated phones change which results count, not what renders; the qualification counts go in the entry.
+const RELEASE_METADATA = new Set([".release-please-manifest.json", "browser/android/physical/validated-devices.json"]);
+export const VERSIONED_MANIFESTS = new Set(["packages/genre-tree-view/package.json"]);
 
 const required = (reason) => ({ required: true, reason });
 
-export function classifyRedmi(changes, verifiedVersionOnly = new Set()) {
+export function classifyAndroidReplay(changes, verifiedVersionOnly = new Set()) {
   if (!Array.isArray(changes) || changes.length === 0) return required("empty or malformed diff");
   const verified = verifiedVersionOnly instanceof Set ? verifiedVersionOnly : new Set();
   let versionOnly = false;
