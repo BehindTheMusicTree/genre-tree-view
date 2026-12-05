@@ -1,13 +1,11 @@
 // Maintain the `Android / missing tiles` check run on a PR head (#475). Runs only in trusted workflows from `main`:
 // `route` (android-replay-route.yml) marks the head as exempt or waiting; `publish` (android-replay-publish.yml) records a replay
-// attested by an operator with `pnpm android:pr`. Neither reads PR content other than as git data, and both re-read
+// attested by an operator with `pnpm android:pr`. Neither reads PR content other than as API data, and both re-read
 // the PR right before writing so an event for a stale head never touches the current one.
 //
 // State lives in the check run's external_id: `exempt`, `waiting` or `measured:<measuredAt>`. A new state creates a
 // new check run (the latest run of a name is the one GitHub evaluates); a measurement is only replaced by a newer one.
-import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { parse } from "./ci-route.mjs";
 import { outcomeOf, parseEnvelope, report } from "./android-replay-evidence.mjs";
 import { VERSIONED_MANIFESTS, classifyAndroidReplay, isVersionOnlyChange } from "./android-replay-route.mjs";
 
@@ -76,25 +74,48 @@ async function currentPr(pr, sha) {
   return data.state === "open" && data.base.ref === "main" && data.head.sha === sha ? data : null;
 }
 
-const git = (...args) => execFileSync("git", args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+const STATUS = { added: "A", copied: "A", modified: "M", removed: "D", changed: "T" };
 
-function decide(baseSha, headSha) {
-  if (git("rev-parse", "--verify", "refs/remotes/pr/head^{commit}").trim() !== headSha) throw new Error("fetched head differs from the event head");
-  const mergeBase = git("merge-base", baseSha, headSha).trim();
-  const entries = parse(git("diff", "--no-renames", "-z", "--name-status", mergeBase, headSha));
-  const verified = new Set(
-    (entries ?? [])
-      .filter(([status, path]) => status === "M" && VERSIONED_MANIFESTS.has(path))
-      .filter(([, path]) => isVersionOnlyChange(git("show", `${mergeBase}:${path}`), git("show", `${headSha}:${path}`)))
-      .map(([, path]) => path),
-  );
+/** Compare-API files as `[status, path]` entries, as `git diff --no-renames --name-status` would list them. */
+export function entriesFromCompare(files) {
+  const entries = [];
+  for (const file of files) {
+    if (file.status === "renamed") entries.push(["D", file.previous_filename], ["A", file.filename]);
+    else entries.push([STATUS[file.status] ?? "?", file.filename]);
+  }
+  return entries;
+}
+
+// The PR is read through the API as data: nothing from it is fetched into, or executed in, this privileged workflow.
+async function decide(baseSha, headSha) {
+  const files = [];
+  let mergeBase;
+  for (let page = 1; ; page++) {
+    const data = await api("GET", `/compare/${baseSha}...${headSha}?per_page=100&page=${page}`);
+    mergeBase = data.merge_base_commit.sha;
+    files.push(...data.files);
+    if (data.files.length < 100) break;
+    if (page === 100) return { required: true, reason: "diff too large to classify" };
+  }
+  const entries = entriesFromCompare(files);
+  const raw = async (path, ref) => {
+    const res = await fetch(`https://api.github.com/repos/${need("GITHUB_REPOSITORY")}/contents/${encodeURI(path)}?ref=${ref}`, {
+      headers: { authorization: `Bearer ${need("ANDROID_REPLAY_TOKEN")}`, accept: "application/vnd.github.raw+json", "x-github-api-version": "2022-11-28" },
+    });
+    if (!res.ok) throw new Error(`GET contents ${path}@${ref}: ${res.status}`);
+    return res.text();
+  };
+  const verified = new Set();
+  for (const [status, path] of entries) {
+    if (status === "M" && VERSIONED_MANIFESTS.has(path) && isVersionOnlyChange(await raw(path, mergeBase), await raw(path, headSha))) verified.add(path);
+  }
   return classifyAndroidReplay(entries, verified);
 }
 
 async function route() {
   const pr = Number(need("PR_NUMBER"));
   const headSha = need("HEAD_SHA");
-  const decision = decide(need("BASE_SHA"), headSha);
+  const decision = await decide(need("BASE_SHA"), headSha);
   console.log(`Android replay route: ${decision.required ? "required" : "not required"} (${decision.reason})`);
   if (!(await currentPr(pr, headSha))) return console.log("PR closed, retargeted or moved on; a newer event owns the check");
   const payload = routeCheck(await latestCheck(headSha), decision, pr, headSha);

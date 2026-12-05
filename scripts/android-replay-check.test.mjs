@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { CHECK_NAME, publishCheck, routeCheck } from "./android-replay-check.mjs";
+import { CHECK_NAME, entriesFromCompare, publishCheck, routeCheck } from "./android-replay-check.mjs";
 import { parseEnvelope } from "./android-replay-evidence.mjs";
 
 const SHA = "b".repeat(40);
@@ -56,4 +56,16 @@ test("a late or duplicate publication never replaces a newer measurement", () =>
 });
 test("an invalid outcome is never published", () => {
   assert.throws(() => publishCheck(null, envelope("2026-12-05T10:00:00.000Z"), "invalid"));
+});
+
+test("compare files become name-status entries, with renames split and unknown statuses marked", () => {
+  assert.deepEqual(
+    entriesFromCompare([
+      { status: "modified", filename: "a" },
+      { status: "renamed", filename: "docs/b.md", previous_filename: "scripts/b.mjs" },
+      { status: "removed", filename: "c" },
+      { status: "mystery", filename: "d" },
+    ]),
+    [["M", "a"], ["D", "scripts/b.mjs"], ["A", "docs/b.md"], ["D", "c"], ["?", "d"]],
+  );
 });

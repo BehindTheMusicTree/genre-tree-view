@@ -1,7 +1,7 @@
 // Decide whether a PR needs the physical Android missing-tiles replay (separate from the desktop routing in ci-route.mjs).
 //
-// `classifyAndroidReplay(changes, verifiedVersionOnly)` takes the `[status, path]` entries produced by `parse()` in
-// ci-route.mjs (`git diff --no-renames -z --name-status`, merge-base to head). It never exempts on branch or author
+// `classifyAndroidReplay(changes, verifiedVersionOnly)` takes the `[status, path]` entries listed as by
+// `git diff --no-renames --name-status` from the merge base to the head (the check builds them from the compare API). It never exempts on branch or author
 // names. Only a short list of documentation and metadata is exempt; everything else, including unknown, empty,
 // malformed or mixed input, requires the test. A package.json is exempt only when the caller has verified, from the
 // base and head contents, that the version field is the sole difference (see isVersionOnlyChange).

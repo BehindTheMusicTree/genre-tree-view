@@ -1,8 +1,8 @@
 name: Android replay route
 
 # Marks every PR head targeting main as exempt from, or waiting for, the physical Android replay (#475, `Android / missing
-# tiles`). pull_request_target runs this file and the scripts from main: the PR is fetched as git data only, never
-# checked out, installed or executed, and none of its text reaches a shell.
+# tiles`). pull_request_target runs this file and the scripts from main: the PR is read through the API as data only, never
+# fetched, checked out, installed or executed, and none of its text reaches a shell.
 on:
   pull_request_target:
     branches: [main]
@@ -29,12 +29,7 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
-          fetch-depth: 0
           persist-credentials: false
-      - name: Fetch the PR head as data
-        env:
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: git fetch --no-tags origin "+refs/pull/${PR_NUMBER}/head:refs/remotes/pr/head"
       - name: Create the check App token
         id: app_token
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
