@@ -4,7 +4,8 @@ The `Android / missing tiles` check (see `CONTRIBUTING.md` § Physical Android
 missing-tile regression) is written by a dedicated GitHub App, never by the
 GitHub Actions token. A PR can add a workflow that writes a check with the Actions
 token, but it cannot mint this App's token: the key lives in an environment that
-only `main` can deploy to. The required check is therefore bound to the App's ID.
+only `main` can deploy to. The required check is bound to the App's ID by `integration_id` in `required-checks.json` of `github-config`
+(a separate change, made after this one merges).
 
 An organization owner registers the App once. Do not paste the private key into a
 conversation, an issue or a commit.
@@ -99,6 +100,12 @@ the App as its source:
 ```sh
 gh api "repos/$repo/commits/<head sha>/check-runs?check_name=Android%20/%20missing%20tiles" --jq '.check_runs[] | {app: .app.slug, status, conclusion}'
 ```
+
+Then test the two GitHub behaviors the gate relies on, on a scratch PR once the
+check is required: after a `measured:` success, a new `waiting` run for the same
+head makes `mergeStateStatus` `BLOCKED` (the latest run of the App decides); and a
+`Android / missing tiles` success written by `github-actions` or as a commit
+status does not unblock the PR (the requirement is bound to the App).
 
 ## Rotation and removal
 

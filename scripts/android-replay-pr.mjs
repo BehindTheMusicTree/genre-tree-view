@@ -15,7 +15,12 @@ import { createInterface } from "node:readline/promises";
 import { VALIDATED, VALIDATED_MODELS, outcomeOf, parseEnvelope } from "./android-replay-evidence.mjs";
 
 const REPO = "BehindTheMusicTree/genre-tree-view";
-const SENSITIVE = /(^|\/)(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|\.npmrc|\.nvmrc|[^/]*\.config\.[cm]?[jt]s)$|^scripts\/|^browser\//;
+const SENSITIVE = /(^|\/)(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|\.npmrc|\.nvmrc|[^/]*\.config\.[cm]?[jt]s)$|^scripts\/|^browser\/|^patches\/|^\.pnpmfile\.cjs$|^\.github\//;
+
+// The candidate runs on this machine; an interrupted run must still remove its worktree and temporary files.
+const cleanups = new Set();
+process.on("exit", () => cleanups.forEach((cleanup) => cleanup()));
+for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => process.exit(130));
 
 const run = (cmd, args, opts = {}) => execFileSync(cmd, args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], ...opts }).trim();
 const git = (...args) => run("git", args);
@@ -53,13 +58,20 @@ function detectModel() {
 // The candidate never sees credentials the operator's shell may export.
 function scrubbedEnv() {
   const env = { ...process.env };
-  for (const key of Object.keys(env)) if (/TOKEN|SECRET|PASSWORD|_KEY$|^GH_|^GITHUB_|^NPM_CONFIG_/i.test(key)) delete env[key];
+  for (const key of Object.keys(env)) if (/TOKEN|SECRET|PASSWORD|_KEY$|^SSH_|^GH_|^GITHUB_|^NPM_CONFIG_/i.test(key)) delete env[key];
   return env;
 }
 
 /** Build the playground of `sha` in a temporary worktree and pass its dist to `fn`; always cleans up. */
 async function withBuild(sha, fn) {
   const dir = mkdtempSync(join(tmpdir(), "android-replay-build-"));
+  const cleanup = () => {
+    spawnSync("git", ["worktree", "remove", "--force", dir], { stdio: "ignore" });
+    rmSync(dir, { recursive: true, force: true });
+    spawnSync("git", ["worktree", "prune"], { stdio: "ignore" });
+    cleanups.delete(cleanup);
+  };
+  cleanups.add(cleanup);
   try {
     git("worktree", "add", "--quiet", "--detach", dir, sha);
     const env = scrubbedEnv();
@@ -70,14 +82,18 @@ async function withBuild(sha, fn) {
     if (!existsSync(join(dist, "index.html"))) fail(`${sha.slice(0, 12)} did not build the playground`);
     return await fn(dist);
   } finally {
-    spawnSync("git", ["worktree", "remove", "--force", dir], { stdio: "ignore" });
-    rmSync(dir, { recursive: true, force: true });
+    cleanup();
   }
 }
 
 /** Run the trusted test once against `dist`; returns the whitelisted envelope text, or null without a measurement. */
 function replay(dist, sha, { qualifying = false } = {}) {
   const results = mkdtempSync(join(tmpdir(), "android-replay-evidence-"));
+  const cleanup = () => {
+    rmSync(results, { recursive: true, force: true });
+    cleanups.delete(cleanup);
+  };
+  cleanups.add(cleanup);
   try {
     const evidence = join(results, "evidence.json");
     const measuredAt = new Date().toISOString();
@@ -88,7 +104,7 @@ function replay(dist, sha, { qualifying = false } = {}) {
     const measurement = JSON.parse(readFileSync(evidence, "utf8"));
     return JSON.stringify({ ...measurement, headSha: sha, measuredAt, exitCode: test.status ?? -1 });
   } finally {
-    rmSync(results, { recursive: true, force: true });
+    cleanup();
   }
 }
 
@@ -125,7 +141,7 @@ async function replayPr(pr, publish) {
   if (git("rev-parse", "FETCH_HEAD") !== sha) fail("the PR head moved while fetching; run again");
 
   console.log(`${view.url} @ ${sha}\n${git("diff", "--stat", `origin/main...${sha}`)}`);
-  const sensitive = git("diff", "--name-only", `origin/main...${sha}`).split("\n").filter((f) => SENSITIVE.test(f));
+  const sensitive = git("diff", "-z", "--name-only", `origin/main...${sha}`).split("\0").filter((f) => SENSITIVE.test(f));
   if (sensitive.length) console.log(`\nRuns on this machine when installed or built, review closely:\n  ${sensitive.join("\n  ")}`);
   if ((await ask(`\nType ${sha.slice(0, 12)} to confirm you reviewed this diff and allow it to build here: `)) !== sha.slice(0, 12)) fail("not confirmed");
 

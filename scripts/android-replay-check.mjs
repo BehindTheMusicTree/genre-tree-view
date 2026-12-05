@@ -109,6 +109,7 @@ async function publish() {
   if (!/^[1-9]\d{0,6}$/.test(pr)) throw new Error("invalid PR number");
   const envelope = parseEnvelope(need("EVIDENCE"));
   if (envelope.headSha !== need("HEAD_SHA")) throw new Error("evidence is for another commit");
+  if (Date.parse(envelope.measuredAt) > Date.now() + 5 * 60 * 1000) throw new Error("measuredAt is in the future; check the operator machine clock");
   const { outcome, reason } = outcomeOf(envelope);
   if (outcome === "invalid") throw new Error(`invalid replay: ${reason}`);
   if (!(await currentPr(pr, envelope.headSha))) throw new Error("PR is not open against main at this head; replay the current head");

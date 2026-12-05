@@ -11,7 +11,8 @@ on:
 permissions: {}
 
 concurrency:
-  group: android-replay-route-${{ github.event.pull_request.number }}
+  # A title or body edit gets its own group: it is skipped below and must not cancel the run of a fresh push.
+  group: android-replay-route-${{ github.event.action == 'edited' && !github.event.changes.base && github.run_id || github.event.pull_request.number }}
   cancel-in-progress: true
 
 jobs:

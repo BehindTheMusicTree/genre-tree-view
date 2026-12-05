@@ -21,7 +21,8 @@ build; `pnpm build`, `pnpm typecheck` and `pnpm lint` cover the workspace.
 coverage thresholds described in `CONTRIBUTING.md`. CI runs build, typecheck, lint
 and coverage. See the package scripts and contributing guide for scoped commands.
 
-A PR to `main` that changes anything beyond documentation and release metadata
+A PR to `main` that changes anything beyond documentation, skills, release metadata
+and the validated-phone list
 waits for the required `Android / missing tiles` check: a physical replay that only
 a human operator can run (`CONTRIBUTING.md` § Physical Android missing-tile
 regression). Never run `pnpm android:pr`, dispatch `android-replay-publish.yml` or write that

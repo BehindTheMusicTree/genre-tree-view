@@ -21,14 +21,15 @@ on:
 
 permissions: {}
 
-concurrency:
-  group: android-replay-publish
-  cancel-in-progress: false
-
 jobs:
   publish:
     name: Android replay publish
-    if: github.ref == 'refs/heads/main'
+    # Checked before the job takes the concurrency group, so a dispatch by anyone else cannot displace a queued publication
+    # or mint the App token. The script re-checks the same list.
+    if: github.ref == 'refs/heads/main' && contains(format(',{0},', vars.ANDROID_REPLAY_OPERATORS), format(',{0},', github.actor))
+    concurrency:
+      group: android-replay-publish
+      cancel-in-progress: false
     timeout-minutes: 5
     runs-on: ubuntu-24.04
     environment: android-replay
