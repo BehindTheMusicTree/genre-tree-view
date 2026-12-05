@@ -15,7 +15,7 @@ import { createInterface } from "node:readline/promises";
 import { VALIDATED, VALIDATED_MODELS, outcomeOf, parseEnvelope } from "./android-replay-evidence.mjs";
 
 const REPO = "BehindTheMusicTree/genre-tree-view";
-const SENSITIVE = /(^|\/)(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|\.npmrc|\.nvmrc|[^/]*\.config\.[cm]?[jt]s)$|^scripts\/|^browser\/|^patches\/|^\.pnpmfile\.cjs$|^\.github\//;
+const SENSITIVE = /(^|\/)(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|\.npmrc|\.nvmrc|[^/]*\.config\.[cm]?[jt]s)$|^scripts\/|^browser\/|^patches\/|^\.pnpmfile\.[cm]?js$|^\.github\//;
 
 // The candidate runs on this machine; an interrupted run must still remove its worktree and temporary files.
 const cleanups = new Set();
@@ -141,7 +141,7 @@ async function replayPr(pr, publish) {
   if (git("rev-parse", "FETCH_HEAD") !== sha) fail("the PR head moved while fetching; run again");
 
   console.log(`${view.url} @ ${sha}\n${git("diff", "--stat", `origin/main...${sha}`)}`);
-  const sensitive = git("diff", "-z", "--name-only", `origin/main...${sha}`).split("\0").filter((f) => SENSITIVE.test(f));
+  const sensitive = git("diff", "-z", "--no-renames", "--name-only", `origin/main...${sha}`).split("\0").filter((f) => SENSITIVE.test(f));
   if (sensitive.length) console.log(`\nRuns on this machine when installed or built, review closely:\n  ${sensitive.join("\n  ")}`);
   if ((await ask(`\nType ${sha.slice(0, 12)} to confirm you reviewed this diff and allow it to build here: `)) !== sha.slice(0, 12)) fail("not confirmed");
 
