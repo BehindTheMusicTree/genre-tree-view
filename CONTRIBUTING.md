@@ -126,3 +126,15 @@ and SDK image revisions, and retains diagnostics/logcat for 14 days. It does not
 update Chrome during tests. This job initially runs manually/nightly. Promotion to
 a required PR check needs a separate decision after ten consecutive first-attempt
 clean runs, each under 15 minutes.
+
+## Physical Redmi missing-tile regression
+
+Connect one Redmi Note 9 Pro over USB with ADB authorized and Chrome open in
+portrait, and keep it unlocked. Run `pnpm build` then `pnpm test:android:physical`.
+The runner reserves TCP 4174 for the preview and TCP 9334 for Chrome DevTools.
+It opens a fresh playground tab for the recorded pinch without clearing Chrome data.
+
+The check is deliberately red while #475 is open: a valid run on the affected
+build ends with a missing-tile assertion, not a setup, input, or tracing error.
+Per-pass counts are attached under `android-physical-results/`. This command is
+opt-in and is not run by the emulator or desktop browser suites.

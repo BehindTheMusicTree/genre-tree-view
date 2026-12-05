@@ -19,7 +19,8 @@
     "test": "pnpm --filter @behindthemusictree/genre-tree-view test && pnpm --filter genre-tree-view-playground test",
     "coverage": "pnpm --filter @behindthemusictree/genre-tree-view coverage",
     "test:browser": "playwright test",
-    "test:android": "playwright test --config playwright.android.config.ts"
+    "test:android": "playwright test --config playwright.android.config.ts",
+    "test:android:physical": "playwright test --config playwright.android-physical.config.ts"
   },
   "keywords": [
     "react",

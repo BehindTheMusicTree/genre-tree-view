@@ -15,5 +15,6 @@ graphify-out/
 /test-results/
 
 /android-results/
+/android-physical-results/
 /android-report/
 /android-diagnostics/
