@@ -75,7 +75,7 @@ rm /path/to/btmt-android-replay.pem
 | `android-replay` | environment | repository | deployment branches: `main` only; no reviewers, no wait timer |
 | `ANDROID_REPLAY_APP_PRIVATE_KEY` | secret | `android-replay` environment | the `.pem` content |
 | `ANDROID_REPLAY_APP_ID` | variable | repository | the App ID |
-| `ANDROID_REPLAY_OPERATORS` | variable | repository | comma-separated GitHub logins allowed to publish a replay |
+| `ANDROID_REPLAY_OPERATORS` | variable | repository | comma-separated GitHub logins, no spaces, allowed to publish a replay |
 
 Do not create the secret at repository or organization level: a workflow on a PR
 branch could read it there.
