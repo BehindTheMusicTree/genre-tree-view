@@ -1,0 +1,71 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { CHECK_NAME, entriesFromCompare, publishCheck, routeCheck } from "./android-replay-check.mjs";
+import { parseEnvelope } from "./android-replay-evidence.mjs";
+
+const SHA = "b".repeat(40);
+const envelope = (measuredAt, over = {}) => parseEnvelope(JSON.stringify({
+  schemaVersion: 1, headSha: SHA, measuredAt, exitCode: 1, model: "Redmi Note 9 Pro", chromeMajor: 131,
+  durationMs: 2400, renderPasses: 120, total: 396, peak: 380, beforeScale: 1, afterScale: 0.3, dataLossOccurred: false, ...over,
+}));
+const required = { required: true, reason: "packages/genre-tree-view/src/radial.ts can affect rendering" };
+const exempt = { required: false, reason: "documentation only" };
+
+test("a required PR waits for an Android replay", () => {
+  const p = routeCheck(null, required, 12, SHA);
+  assert.equal(p.name, CHECK_NAME);
+  assert.equal(p.head_sha, SHA);
+  assert.equal(p.status, "queued");
+  assert.equal(p.conclusion, undefined);
+  assert.equal(p.external_id, "waiting");
+  assert.match(p.output.summary, /pnpm android:pr 12/);
+});
+test("an exempt PR succeeds with its reason", () => {
+  const p = routeCheck(null, exempt, 12, SHA);
+  assert.equal(p.conclusion, "success");
+  assert.equal(p.external_id, "exempt");
+  assert.match(p.output.title, /Not required: documentation only/);
+});
+test("redelivery is idempotent and a measurement is never overwritten by the router", () => {
+  assert.equal(routeCheck({ external_id: "waiting" }, required, 12, SHA), null);
+  assert.equal(routeCheck({ external_id: "exempt" }, exempt, 12, SHA), null);
+  assert.equal(routeCheck({ external_id: "measured:2026-12-05T10:00:00.000Z" }, required, 12, SHA), null);
+  assert.equal(routeCheck({ external_id: "measured:2026-12-05T10:00:00.000Z" }, exempt, 12, SHA), null);
+  assert.equal(routeCheck({ external_id: "exempt" }, required, 12, SHA).status, "queued");
+  assert.equal(routeCheck({ external_id: "waiting" }, exempt, 12, SHA).conclusion, "success");
+});
+test("an unknown check run from the same app is replaced", () => {
+  assert.equal(routeCheck({ external_id: "" }, required, 12, SHA).status, "queued");
+});
+test("PR paths are sanitized before they reach the check output", () => {
+  const p = routeCheck(null, { required: true, reason: "a`b\n# x](http://e) can affect rendering" }, 12, SHA);
+  assert.doesNotMatch(p.output.summary, /[`\n]#|\]\(/);
+});
+test("publication records the measurement and its conclusion", () => {
+  const p = publishCheck(null, envelope("2026-12-05T10:00:00.000Z"), "missing_tiles");
+  assert.equal(p.status, "completed");
+  assert.equal(p.conclusion, "failure");
+  assert.equal(p.external_id, "measured:2026-12-05T10:00:00.000Z");
+  assert.equal(publishCheck({ external_id: "waiting" }, envelope("2026-12-05T10:00:00.000Z", { exitCode: 0, total: 0, peak: 0 }), "passed").conclusion, "success");
+});
+test("a late or duplicate publication never replaces a newer measurement", () => {
+  const existing = { external_id: "measured:2026-12-05T11:00:00.000Z" };
+  assert.equal(publishCheck(existing, envelope("2026-12-05T10:00:00.000Z"), "missing_tiles"), null);
+  assert.equal(publishCheck(existing, envelope("2026-12-05T11:00:00.000Z"), "missing_tiles"), null);
+  assert.equal(publishCheck(existing, envelope("2026-12-05T12:00:00.000Z"), "missing_tiles").external_id, "measured:2026-12-05T12:00:00.000Z");
+});
+test("an invalid outcome is never published", () => {
+  assert.throws(() => publishCheck(null, envelope("2026-12-05T10:00:00.000Z"), "invalid"));
+});
+
+test("compare files become name-status entries, with renames split and unknown statuses marked", () => {
+  assert.deepEqual(
+    entriesFromCompare([
+      { status: "modified", filename: "a" },
+      { status: "renamed", filename: "docs/b.md", previous_filename: "scripts/b.mjs" },
+      { status: "removed", filename: "c" },
+      { status: "mystery", filename: "d" },
+    ]),
+    [["M", "a"], ["D", "scripts/b.mjs"], ["A", "docs/b.md"], ["D", "c"], ["?", "d"]],
+  );
+});
