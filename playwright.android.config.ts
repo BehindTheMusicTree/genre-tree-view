@@ -2,6 +2,7 @@ import { defineConfig } from "@playwright/test";
 
 export default defineConfig({
   testDir: "./browser/android",
+  testIgnore: "**/physical/**",
   workers: 1,
   retries: 0,
   timeout: 60_000,
