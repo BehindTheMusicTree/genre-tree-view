@@ -95,8 +95,10 @@ async function decide(baseSha, headSha) {
     mergeBase = data.merge_base_commit.sha;
     files.push(...data.files);
     if (data.files.length < 100) break;
-    if (page === 100) return { required: true, reason: "diff too large to classify" };
+    if (page === 3) break;
   }
+  // The compare API silently truncates long file lists, so a list this long cannot prove a PR is documentation only.
+  if (files.length >= 300) return { required: true, reason: "diff too large to classify" };
   const entries = entriesFromCompare(files);
   const raw = async (path, ref) => {
     const res = await fetch(`https://api.github.com/repos/${need("GITHUB_REPOSITORY")}/contents/${encodeURI(path)}?ref=${ref}`, {
