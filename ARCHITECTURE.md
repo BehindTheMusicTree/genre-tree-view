@@ -182,7 +182,9 @@ pnpm workspace with two members:
   `GenreNodeAncestryGraph` renders a supplied graph of direct parent-to-child edges in an
   Ancestors section. Its input is a connected, acyclic graph rooted at the selected genre,
   with unique genre IDs. Shared ancestors occur once, all parentless genres share the top row,
-  and the selected genre is alone at the bottom. Direct links that skip rows use side lanes.
+  and the selected genre is alone at the bottom. Direct links that skip rows descend straight
+  from their parent when the way is clear, and use a side lane when a card blocks the way.
+  Horizontal runs that turn in the same row gap take distinct heights, the longest closest to the card.
   A selected genre without ancestors has no section. The graph is independent of the display tree
   and its zoom breadcrumb.
   Other content-only pieces for the host's panel live in `GenreNodePanelContent.tsx`:

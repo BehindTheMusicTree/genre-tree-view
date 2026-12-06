@@ -2,7 +2,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { GenreNodeAncestryGraph } from "../../GenreNodeAncestryGraph";
-import { layoutAncestry } from "../../ancestry-layout";
+import { assignTurnSlots, layoutAncestry } from "../../ancestry-layout";
 
 const nodes = ["G", "A", "B", "C", "D"].map((id) => ({ id, name: id, fill: "#000", textColor: "#fff" }));
 const edges = [["C", "A"], ["D", "A"], ["D", "B"], ["A", "G"], ["B", "G"]].map(([parentId, childId]) => ({ parentId, childId }));
@@ -27,7 +27,7 @@ describe("GenreNodeAncestryGraph", () => {
     const relations = [...edges, { parentId: "D", childId: "G" }];
     const result = layout(relations);
     expect(result.rows.map((row) => row.map(({ id }) => id))).toEqual([["C", "D"], ["A", "B"], ["G"]]);
-    expect(result.links.filter(({ lane }) => lane !== null)).toEqual([{ parentId: "D", childId: "G", lane: 0 }]);
+    expect(result.links.filter(({ lane }) => lane !== null)).toEqual([{ parentId: "D", childId: "G", lane: { side: "right", index: 0 } }]);
     expect(layoutAncestry("G", [...nodes].reverse(), [...relations].reverse()).links).toEqual(result.links);
   });
 
@@ -38,13 +38,43 @@ describe("GenreNodeAncestryGraph", () => {
     expect(result.rows.map((row) => row.map(({ id }) => id))).toEqual([["C", "E", "F", "X"], ["D"], ["A", "B"], ["G"]]);
     expect(result.links).toHaveLength(relations.length);
     expect(result.links.filter(({ lane }) => lane !== null)).toEqual([
-      { parentId: "C", childId: "A", lane: 0 },
-      { parentId: "E", childId: "B", lane: 1 },
-      { parentId: "F", childId: "G", lane: 2 },
+      { parentId: "C", childId: "A", lane: { side: "left", index: 0 } },
+      { parentId: "E", childId: "B", lane: { side: "left", index: 1 } },
+      { parentId: "F", childId: "G", lane: { side: "right", index: 0 } },
     ]);
     expect(result.links.map(({ parentId, childId }) => ({ parentId, childId }))).toEqual(
       expect.arrayContaining(relations),
     );
+  });
+
+  it("gives lanes from opposite sides distinct turn slots when they end in the same row", () => {
+    const names = { X: "a", Z: "b", Y: "c", M: "m", P: "p", Q: "q", G: "g" };
+    const crossingNodes = Object.entries(names).map(([id, name]) => ({ id, name, fill: "#000", textColor: "#fff" }));
+    const relations = [["Z", "M"], ["M", "P"], ["Y", "P"], ["X", "Q"], ["P", "G"], ["Q", "G"]].map(([parentId, childId]) => ({ parentId, childId }));
+    const result = layoutAncestry("G", crossingNodes, relations);
+    expect(result.rows.map((row) => row.map(({ id }) => id))).toEqual([["X", "Z", "Y"], ["M"], ["P", "Q"], ["G"]]);
+    expect(result.links.filter(({ lane }) => lane !== null)).toEqual([
+      { parentId: "Y", childId: "P", lane: { side: "right", index: 0 } },
+      { parentId: "X", childId: "Q", lane: { side: "left", index: 0 } },
+    ]);
+    expect(result.turnSlots).toBe(2);
+  });
+
+  it("counts lanes per side and per row gap, splitting a centred parent between sides", () => {
+    const names = { L: "Left root", M: "Middle root", R: "Right root", A: "First level", B: "Second level", C: "Third level", G: "Selected genre" };
+    const routingNodes = Object.entries(names).map(([id, name]) => ({ id, name, fill: "#000", textColor: "#fff" }));
+    const relations = [["M", "A"], ["A", "B"], ["B", "C"], ["C", "G"], ["L", "G"], ["M", "G"], ["R", "G"]].map(([parentId, childId]) => ({ parentId, childId }));
+    const result = layoutAncestry("G", routingNodes, relations);
+    expect(result.links.find(({ parentId, childId }) => parentId === "M" && childId === "G")?.lane).toEqual({ side: "right", index: 0 });
+    expect(result.laneCounts).toEqual({ left: 1, right: 2 });
+    expect(result.turnSlots).toBe(3);
+  });
+
+  it("orders turn slots from the longest horizontal run to the shortest, then by key", () => {
+    expect(assignTurnSlots([{ key: "a", from: 0, to: 10 }, { key: "b", from: 50, to: 5 }, { key: "c", from: 8, to: 10 }])).toEqual(
+      new Map([["b", 0], ["a", 1], ["c", 2]]),
+    );
+    expect(assignTurnSlots([{ key: "y", from: 0, to: 4 }, { key: "x", from: 9, to: 5 }])).toEqual(new Map([["x", 0], ["y", 1]]));
   });
 
   it("keeps homonyms separate and hides a root's empty section", () => {
