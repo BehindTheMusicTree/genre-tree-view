@@ -31,11 +31,28 @@ describe("GenreNodeAncestryGraph", () => {
     expect(layoutAncestry("G", [...nodes].reverse(), [...relations].reverse()).links).toEqual(result.links);
   });
 
+  it("aligns roots at the top even when their paths to the current genre have different lengths", () => {
+    const relations = [...edges, { parentId: "E", childId: "B" }, { parentId: "F", childId: "G" }, { parentId: "X", childId: "D" }];
+    const graphNodes = [...nodes, ...["E", "F", "X"].map((id) => ({ ...nodes[0], id, name: id }))];
+    const result = layoutAncestry("G", graphNodes, relations);
+    expect(result.rows.map((row) => row.map(({ id }) => id))).toEqual([["C", "E", "F", "X"], ["D"], ["A", "B"], ["G"]]);
+    expect(result.links).toHaveLength(relations.length);
+    expect(result.links.filter(({ lane }) => lane !== null)).toEqual([
+      { parentId: "C", childId: "A", lane: 0 },
+      { parentId: "E", childId: "B", lane: 1 },
+      { parentId: "F", childId: "G", lane: 2 },
+    ]);
+    expect(result.links.map(({ parentId, childId }) => ({ parentId, childId }))).toEqual(
+      expect.arrayContaining(relations),
+    );
+  });
+
   it("keeps homonyms separate and hides a root's empty section", () => {
     const { rerender } = render(<GenreNodeAncestryGraph currentId="G" nodes={nodes.map((node) => ["C", "D"].includes(node.id) ? { ...node, name: "Same" } : node)} edges={edges} onSelectNode={vi.fn()} />);
     expect(within(screen.getByRole("list")).getAllByRole("button", { name: "Same" })).toHaveLength(2);
     rerender(<GenreNodeAncestryGraph currentId="G" nodes={nodes.slice(0, 1)} edges={[]} onSelectNode={vi.fn()} />);
-    expect(screen.queryByRole("button", { name: "Ancestors" })).toBeNull();
+    expect(screen.queryByText("Ancestors")).not.toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Genre ancestry" })).not.toBeInTheDocument();
   });
 
   it("rejects unknown endpoints, disconnected nodes and cycles", () => {

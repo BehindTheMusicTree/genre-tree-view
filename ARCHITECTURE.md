@@ -181,8 +181,10 @@ pnpm workspace with two members:
     (`use-expose-node-style.ts`) so the host's panel colors a node exactly like the tree does.
   `GenreNodeAncestryGraph` renders a supplied graph of direct parent-to-child edges in an
   Ancestors section. Its input is a connected, acyclic graph rooted at the selected genre,
-  with unique genre IDs. Shared ancestors occur once; the selected genre is always at the bottom.
-  It is independent of the display tree and its zoom breadcrumb.
+  with unique genre IDs. Shared ancestors occur once, all parentless genres share the top row,
+  and the selected genre is alone at the bottom. Direct links that skip rows use side lanes.
+  A selected genre without ancestors has no section. The graph is independent of the display tree
+  and its zoom breadcrumb.
   Other content-only pieces for the host's panel live in `GenreNodePanelContent.tsx`:
   `useGenreNodeRelations(nodes, nodeId, resolver)` (node, parent, children, root-first ancestors, each
   styled), `GenreNodeAncestors`, `GenreNodeFamily` (the mini tree) and `GenreNodeItemCount`, built on
