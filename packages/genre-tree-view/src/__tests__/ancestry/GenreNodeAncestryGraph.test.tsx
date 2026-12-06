@@ -1,8 +1,8 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { GenreNodeAncestryGraph } from "../GenreNodeAncestryGraph";
-import { layoutAncestry } from "../ancestry-layout";
+import { GenreNodeAncestryGraph } from "../../GenreNodeAncestryGraph";
+import { layoutAncestry } from "../../ancestry-layout";
 
 const nodes = ["G", "A", "B", "C", "D"].map((id) => ({ id, name: id, fill: "#000", textColor: "#fff" }));
 const edges = [["C", "A"], ["D", "A"], ["D", "B"], ["A", "G"], ["B", "G"]].map(([parentId, childId]) => ({ parentId, childId }));
