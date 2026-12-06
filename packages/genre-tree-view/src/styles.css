@@ -663,6 +663,69 @@ nav.gtv-wheel-breadcrumb {
   max-width: none;
 }
 
+.gtv-ancestry-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.gtv-ancestry-canvas {
+  position: relative;
+  width: max-content;
+  min-width: 100%;
+  box-sizing: border-box;
+  padding: 0.375rem;
+}
+
+.gtv-ancestry-links {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  fill: none;
+  stroke: var(--color-text-muted, #6b7280);
+  stroke-width: 1.5;
+}
+
+.gtv-ancestry-nodes {
+  display: grid;
+  grid-template-columns: repeat(var(--gtv-ancestry-columns), 3.25rem);
+  gap: 2rem 0.5rem;
+  justify-content: center;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gtv-ancestry-node {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  min-height: 2.75rem;
+  box-sizing: border-box;
+  padding: 0.375rem;
+  border: 1px solid currentColor;
+  border-radius: 0.5rem;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+button.gtv-ancestry-node {
+  cursor: pointer;
+}
+
+.gtv-ancestry-node:focus-visible {
+  outline: 2px solid var(--color-focus-ring, currentColor);
+  outline-offset: 2px;
+}
+
+.gtv-ancestry-node[aria-current] {
+  font-weight: 700;
+  border-width: 2px;
+}
+
 /* GenreTreeWheel — root genres distributed around a wheel anchored to the bottom of the
    container, its full circle always on screen. Only the selected root's subtree is mounted,
    growing upward from the wheel's top-center anchor. */

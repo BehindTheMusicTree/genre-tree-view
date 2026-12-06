@@ -24,6 +24,8 @@ export {
   GenreNodeItemCount,
   useGenreNodeRelations,
 } from "./GenreNodePanelContent";
+export { GenreNodeAncestryGraph, type GenreNodeAncestryGraphProps } from "./GenreNodeAncestryGraph";
+export type { GenreAncestryEdge, GenreAncestryNode } from "./ancestry-layout";
 export { NodeToolbar } from "./NodeToolbar";
 export { groupNodesByRoot } from "./root-grouping";
 export { isZoomableNode } from "./pop-core-frame";

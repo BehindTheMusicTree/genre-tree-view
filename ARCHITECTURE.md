@@ -179,7 +179,11 @@ pnpm workspace with two members:
     it, and `GenreTreeOutline` pads its list by it. Hosts should pass a stable or last-open inset.
   - `onNodeStyleResolverChange`: each renderer publishes once a stable `(node) => { fill, textColor }`
     (`use-expose-node-style.ts`) so the host's panel colors a node exactly like the tree does.
-  Content-only pieces for the host's panel live in `GenreNodePanelContent.tsx`:
+  `GenreNodeAncestryGraph` renders a supplied graph of direct parent-to-child edges in an
+  Ancestors section. Its input is a connected, acyclic graph rooted at the selected genre,
+  with unique genre IDs. Shared ancestors occur once; the selected genre is always at the bottom.
+  It is independent of the display tree and its zoom breadcrumb.
+  Other content-only pieces for the host's panel live in `GenreNodePanelContent.tsx`:
   `useGenreNodeRelations(nodes, nodeId, resolver)` (node, parent, children, root-first ancestors, each
   styled), `GenreNodeAncestors`, `GenreNodeFamily` (the mini tree) and `GenreNodeItemCount`, built on
   the ui package's `PanelSection` and `FieldList`, which own the section frame and field rows: `styles.css` only styles the tree and its chips, never a generic section. `NodeToolbar` is exported for the actions row.
