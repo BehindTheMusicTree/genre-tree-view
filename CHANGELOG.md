@@ -3,6 +3,13 @@
 All notable changes to `@behindthemusictree/genre-tree-view` are documented here.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [10.1.0](https://github.com/BehindTheMusicTree/genre-tree-view/compare/v10.0.11...v10.1.0) (2026-12-06)
+
+
+### Features
+
+* **panel:** add a shared-ancestor graph ([#480](https://github.com/BehindTheMusicTree/genre-tree-view/issues/480)) ([e1a8bfd](https://github.com/BehindTheMusicTree/genre-tree-view/commit/e1a8bfdc83b36c3c3cb27215a8a2b3ec36839fcc))
+
 ## [10.0.11](https://github.com/BehindTheMusicTree/genre-tree-view/compare/v10.0.10...v10.0.11) (2026-12-04)
 
 
