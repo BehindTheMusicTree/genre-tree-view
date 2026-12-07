@@ -47,7 +47,8 @@ export function confirmationMode({ confirm, sha, crossRepository, author, viewer
   if (!author || author !== viewer) {
     throw new Error(`--confirm only covers your own PRs (author ${author ?? "unknown"}, replaying as ${viewer}): review it and confirm interactively`);
   }
-  if (!commits?.length) throw new Error("--confirm could not list the PR's commits: review it and confirm interactively");
+  // The list must end at the head being built: the API caps a PR at 250 commits and the branch can move between reads.
+  if (commits?.at(-1)?.sha !== sha) throw new Error("--confirm could not list the PR's commits up to its head: review it and confirm interactively");
   const foreign = commits.find((c) => c.author !== viewer || (c.committer !== viewer && c.committer !== GITHUB_COMMITTER));
   if (foreign) {
     throw new Error(`--confirm only covers your own commits (${foreign.sha.slice(0, 12)} by ${foreign.author ?? "an unlinked author"}, committed by ${foreign.committer ?? "an unlinked committer"}): review it and confirm interactively`);

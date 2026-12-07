@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { confirmationMode, parseArgs } from "./android-replay-confirm.mjs";
 
 const SHA = "2515cf3073e9a28291e2217e82f6880f979ca640";
-const commit = (over = {}) => ({ sha: "a".repeat(40), author: "op", committer: "op", ...over });
+const commit = (over = {}) => ({ sha: SHA, author: "op", committer: "op", ...over });
 const own = { sha: SHA, crossRepository: false, author: "op", viewer: "op", commits: [commit()], interactive: false };
 
 test("parses a PR with its flags in any order", () => {
@@ -26,7 +26,7 @@ test("asks in a terminal and refuses a non-interactive run without --confirm", (
 test("--confirm covers the operator's own same-repository PR at that head", () => {
   assert.equal(confirmationMode({ ...own, confirm: "2515cf3073e9" }), "confirmed");
   assert.equal(confirmationMode({ ...own, confirm: SHA, interactive: true }), "confirmed");
-  assert.equal(confirmationMode({ ...own, confirm: SHA, commits: [commit(), commit({ committer: "web-flow" })] }), "confirmed");
+  assert.equal(confirmationMode({ ...own, confirm: SHA, commits: [commit({ sha: "a".repeat(40) }), commit({ committer: "web-flow" })] }), "confirmed");
 });
 
 test("--confirm refuses a PR carrying someone else's or unlinked commits", () => {
@@ -36,6 +36,8 @@ test("--confirm refuses a PR carrying someone else's or unlinked commits", () =>
   assert.throws(() => confirmationMode({ ...own, confirm, commits: [commit({ author: null })] }), /unlinked author/);
   assert.throws(() => confirmationMode({ ...own, confirm, commits: [commit({ author: "web-flow", committer: "web-flow" })] }), /your own commits/);
   assert.throws(() => confirmationMode({ ...own, confirm, commits: [] }), /could not list/);
+  assert.throws(() => confirmationMode({ ...own, confirm, commits: [commit({ sha: "a".repeat(40) })] }), /up to its head/);
+  assert.throws(() => confirmationMode({ ...own, confirm, commits: [commit(), commit({ sha: "b".repeat(40) })] }), /up to its head/);
 });
 
 test("--confirm refuses another head, a short prefix, a fork or someone else's PR", () => {

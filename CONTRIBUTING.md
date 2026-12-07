@@ -192,7 +192,8 @@ The command shows the diff and the files that run during install or build, and
 asks you to type the head commit after review. `--confirm <SHA>` (at least its first
 12 characters) replaces the prompt, for a shell without a terminal or an agent replaying
 its own PR, but only for a branch of this repository whose PR and commits (author
-and committer) all belong to the GitHub account running the replay. Any other PR
+and committer) all belong to the GitHub account running the replay (GitHub's own
+`web-flow` committer, used by "Update branch", is accepted). Any other PR
 needs the typed confirmation, and without a terminal the command stops. GitHub links
 unsigned commits to accounts by email, so this check stops mistakes, not forgery. It builds that commit in a
 temporary worktree without token variables, runs the trusted `main` test against
