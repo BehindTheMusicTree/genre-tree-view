@@ -3,6 +3,13 @@
 All notable changes to `@behindthemusictree/genre-tree-view` are documented here.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [10.2.0](https://github.com/BehindTheMusicTree/genre-tree-view/compare/v10.1.2...v10.2.0) (2026-12-07)
+
+
+### Features
+
+* exempt unit tests and desktop browser specs from the Android replay ([#489](https://github.com/BehindTheMusicTree/genre-tree-view/issues/489)) ([3860590](https://github.com/BehindTheMusicTree/genre-tree-view/commit/386059046fa858c475be245e0fd04b8b8569c01c))
+
 ## [10.1.2](https://github.com/BehindTheMusicTree/genre-tree-view/compare/v10.1.1...v10.1.2) (2026-12-07)
 
 

@@ -73,3 +73,12 @@ test("adding a validated phone is not required", () => {
   assert.equal(route(z("M", "browser/android/physical/validated-devices.json")).required, false);
   assert.equal(route(z("M", "browser/android/physical/recorded-pinch.ts")).required, true);
 });
+test("unit tests and desktop browser specs are exempt, replay helpers and sources are not", () => {
+  const r = route(z("M", "packages/genre-tree-view/src/__tests__/GenreTree.test.tsx", "A", "browser/pan-zoom.spec.ts"));
+  assert.equal(r.required, false);
+  assert.match(r.reason, /test-only/);
+  for (const path of ["browser/gesture-geometry.ts", "browser/trace.ts", "browser/android/pan-zoom.spec.ts", "packages/genre-tree-view/src/__tests__/helper.ts", "packages/genre-tree-view/src/index.test.ts"]) {
+    assert.equal(route(z("M", path)).required, true, path);
+  }
+  assert.equal(route(z("M", "browser/pan-zoom.spec.ts", "M", "packages/genre-tree-view/src/index.ts")).required, true);
+});
