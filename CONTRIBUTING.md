@@ -161,7 +161,9 @@ Every PR to `main` gets an `Android / missing tiles` check on its head commit,
 written by a dedicated GitHub App from `android-replay-route.yml`:
 
 - **Not required** (success) when every changed path is documentation, a skill,
-  release metadata, the validated-phone list or a
+  release metadata, the validated-phone list, unit tests under `__tests__`,
+  desktop browser specs at the top of `browser/` (not `browser/android/` nor the
+  helpers the replay imports) or a
   `packages/genre-tree-view/package.json` change whose only difference is
   `version` (`scripts/android-replay-route.mjs`). Branch and author names never
   exempt a PR.
