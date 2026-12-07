@@ -34,7 +34,7 @@ test("a zoom-in settles at the ideal raster scale", async ({ page, context, isMo
   await page.keyboard.up("Control");
   await expect(page.locator(".gtv-gesture-shield")).toBeHidden();
   await page.waitForTimeout(1500);
-  expect((await matrix(page)).k).toBeGreaterThan(2);
+  expect((await matrix(page)).k).toBeGreaterThanOrEqual(3);
 
   const cdp = await context.newCDPSession(page);
   const complete = new Promise<void>((resolve) => cdp.once("Tracing.tracingComplete", () => resolve()));
