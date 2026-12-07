@@ -3,6 +3,13 @@
 All notable changes to `@behindthemusictree/genre-tree-view` are documented here.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [10.2.1](https://github.com/BehindTheMusicTree/genre-tree-view/compare/v10.2.0...v10.2.1) (2026-12-07)
+
+
+### Bug Fixes
+
+* **pan-zoom:** re-raster the stage after a zoom-in settles ([#490](https://github.com/BehindTheMusicTree/genre-tree-view/issues/490)) ([99cf080](https://github.com/BehindTheMusicTree/genre-tree-view/commit/99cf08023537b2d0e78780dcc8b791cc7814f1f1))
+
 ## [10.2.0](https://github.com/BehindTheMusicTree/genre-tree-view/compare/v10.1.2...v10.2.0) (2026-12-07)
 
 
