@@ -135,6 +135,12 @@ async function qualify(model) {
   console.log("\nOnce merged, run pnpm android:pr <PR> again from the updated main.");
 }
 
+function prCommits(pr) {
+  const jq = ".[] | {sha, author: .author.login, committer: .committer.login}";
+  const lines = run("gh", ["api", "--paginate", `repos/${REPO}/pulls/${pr}/commits?per_page=100`, "--jq", jq]);
+  return lines ? lines.split("\n").map((line) => JSON.parse(line)) : [];
+}
+
 async function replayPr(pr, publish, confirm) {
   const view = JSON.parse(run("gh", ["pr", "view", pr, "--repo", REPO, "--json", "state,headRefOid,baseRefName,url,isCrossRepository,author"]));
   if (view.state !== "OPEN" || view.baseRefName !== "main") fail(`PR ${pr} is not open against main`);
@@ -151,6 +157,7 @@ async function replayPr(pr, publish, confirm) {
     crossRepository: view.isCrossRepository,
     author: view.author?.login,
     viewer: run("gh", ["api", "user", "--jq", ".login"]),
+    commits: confirm === undefined ? undefined : prCommits(pr),
     interactive: Boolean(process.stdin.isTTY),
   });
   if (mode === "confirmed") console.log(`\nConfirmed by --confirm for ${sha.slice(0, 12)}.`);

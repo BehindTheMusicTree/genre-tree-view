@@ -3,7 +3,8 @@ import { test } from "node:test";
 import { confirmationMode, parseArgs } from "./android-replay-confirm.mjs";
 
 const SHA = "2515cf3073e9a28291e2217e82f6880f979ca640";
-const own = { sha: SHA, crossRepository: false, author: "op", viewer: "op", interactive: false };
+const commit = (over = {}) => ({ sha: "a".repeat(40), author: "op", committer: "op", ...over });
+const own = { sha: SHA, crossRepository: false, author: "op", viewer: "op", commits: [commit()], interactive: false };
 
 test("parses a PR with its flags in any order", () => {
   assert.deepEqual(parseArgs(["490"]), { pr: "490", publish: true, qualify: false, confirm: undefined });
@@ -25,6 +26,16 @@ test("asks in a terminal and refuses a non-interactive run without --confirm", (
 test("--confirm covers the operator's own same-repository PR at that head", () => {
   assert.equal(confirmationMode({ ...own, confirm: "2515cf3073e9" }), "confirmed");
   assert.equal(confirmationMode({ ...own, confirm: SHA, interactive: true }), "confirmed");
+  assert.equal(confirmationMode({ ...own, confirm: SHA, commits: [commit(), commit({ committer: "web-flow" })] }), "confirmed");
+});
+
+test("--confirm refuses a PR carrying someone else's or unlinked commits", () => {
+  const confirm = "2515cf3073e9";
+  assert.throws(() => confirmationMode({ ...own, confirm, commits: [commit(), commit({ author: "mallory" })] }), /your own commits.*mallory/);
+  assert.throws(() => confirmationMode({ ...own, confirm, commits: [commit({ committer: "mallory" })] }), /your own commits/);
+  assert.throws(() => confirmationMode({ ...own, confirm, commits: [commit({ author: null })] }), /unlinked author/);
+  assert.throws(() => confirmationMode({ ...own, confirm, commits: [commit({ author: "web-flow", committer: "web-flow" })] }), /your own commits/);
+  assert.throws(() => confirmationMode({ ...own, confirm, commits: [] }), /could not list/);
 });
 
 test("--confirm refuses another head, a short prefix, a fork or someone else's PR", () => {

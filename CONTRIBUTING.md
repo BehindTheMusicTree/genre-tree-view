@@ -191,9 +191,10 @@ pnpm android:pr <PR>          # add --no-publish to measure without publishing
 The command shows the diff and the files that run during install or build, and
 asks you to type the head commit after review. `--confirm <SHA>` (at least its first
 12 characters) replaces the prompt, for a shell without a terminal or an agent replaying
-its own PR, but only for a branch of this repository opened by the GitHub account
-running the replay; a fork or someone else's PR always needs the typed confirmation,
-and without a terminal the command stops. It builds that commit in a
+its own PR, but only for a branch of this repository whose PR and commits (author
+and committer) all belong to the GitHub account running the replay. Any other PR
+needs the typed confirmation, and without a terminal the command stops. GitHub links
+unsigned commits to accounts by email, so this check stops mistakes, not forgery. It builds that commit in a
 temporary worktree without token variables, runs the trusted `main` test against
 the candidate playground and dispatches `android-replay-publish.yml` with a
 whitelisted summary (`scripts/android-replay-evidence.mjs`). The publisher accepts
