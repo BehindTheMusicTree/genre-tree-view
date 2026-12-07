@@ -185,6 +185,9 @@ pnpm workspace with two members:
   and the selected genre is alone at the bottom. Direct links that skip rows descend straight
   from their parent when the way is clear, and use a side lane when a card blocks the way.
   Horizontal runs that turn in the same row gap take distinct heights, the longest closest to the card.
+  Cards within a row are ordered to reduce link crossings (`ancestry-ordering.ts`): barycenter sweeps over
+  parents and children, then swaps of adjacent cards, scored by a crossing count that mirrors the routing.
+  The order by name, then ID, is only the deterministic starting order.
   A selected genre without ancestors has no section. The graph is independent of the display tree
   and its zoom breadcrumb. `ancestry-layout.ts` ranks the graph and assigns lanes;
   `ancestry-routing.ts` turns measured card boxes into SVG paths (pure, so it is unit-tested without a layout engine).

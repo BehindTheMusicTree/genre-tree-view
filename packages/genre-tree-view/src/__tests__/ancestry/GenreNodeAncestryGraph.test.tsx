@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { GenreNodeAncestryGraph } from "../../GenreNodeAncestryGraph";
 import { assignTurnSlots, layoutAncestry } from "../../ancestry-layout";
+import { countAncestryCrossings } from "../../ancestry-ordering";
 
 const nodes = ["G", "A", "B", "C", "D"].map((id) => ({ id, name: id, fill: "#000", textColor: "#fff" }));
 const edges = [["C", "A"], ["D", "A"], ["D", "B"], ["A", "G"], ["B", "G"]].map(([parentId, childId]) => ({ parentId, childId }));
@@ -35,12 +36,13 @@ describe("GenreNodeAncestryGraph", () => {
     const relations = [...edges, { parentId: "E", childId: "B" }, { parentId: "F", childId: "G" }, { parentId: "X", childId: "D" }];
     const graphNodes = [...nodes, ...["E", "F", "X"].map((id) => ({ ...nodes[0], id, name: id }))];
     const result = layoutAncestry("G", graphNodes, relations);
-    expect(result.rows.map((row) => row.map(({ id }) => id))).toEqual([["C", "E", "F", "X"], ["D"], ["A", "B"], ["G"]]);
+    expect(result.rows.map((row) => row.map(({ id }) => id))).toEqual([["C", "F", "X", "E"], ["D"], ["A", "B"], ["G"]]);
+    expect(countAncestryCrossings(result.rows, result.parentsByChild)).toBe(1);
     expect(result.links).toHaveLength(relations.length);
     expect(result.links.filter(({ lane }) => lane !== null)).toEqual([
       { parentId: "C", childId: "A", lane: { side: "left", index: 0 } },
-      { parentId: "E", childId: "B", lane: { side: "left", index: 1 } },
-      { parentId: "F", childId: "G", lane: { side: "right", index: 0 } },
+      { parentId: "E", childId: "B", lane: { side: "right", index: 0 } },
+      { parentId: "F", childId: "G", lane: { side: "left", index: 1 } },
     ]);
     expect(result.links.map(({ parentId, childId }) => ({ parentId, childId }))).toEqual(
       expect.arrayContaining(relations),
@@ -52,11 +54,14 @@ describe("GenreNodeAncestryGraph", () => {
     const crossingNodes = Object.entries(names).map(([id, name]) => ({ id, name, fill: "#000", textColor: "#fff" }));
     const relations = [["Z", "M"], ["M", "P"], ["Y", "P"], ["X", "Q"], ["P", "G"], ["Q", "G"]].map(([parentId, childId]) => ({ parentId, childId }));
     const result = layoutAncestry("G", crossingNodes, relations);
-    expect(result.rows.map((row) => row.map(({ id }) => id))).toEqual([["X", "Z", "Y"], ["M"], ["P", "Q"], ["G"]]);
+    expect(result.rows.map((row) => row.map(({ id }) => id))).toEqual([["X", "Z", "Y"], ["M"], ["Q", "P"], ["G"]]);
     expect(result.links.filter(({ lane }) => lane !== null)).toEqual([
-      { parentId: "Y", childId: "P", lane: { side: "right", index: 0 } },
       { parentId: "X", childId: "Q", lane: { side: "left", index: 0 } },
+      { parentId: "Y", childId: "P", lane: { side: "right", index: 0 } },
     ]);
+    expect(countAncestryCrossings(result.rows, result.parentsByChild)).toBe(0);
+    expect(countAncestryCrossings([[...result.rows[0]], result.rows[1], [result.rows[2][1], result.rows[2][0]], result.rows[3]], result.parentsByChild)).toBe(2);
+    expect(layoutAncestry("G", [...crossingNodes].reverse(), [...relations].reverse()).rows).toEqual(result.rows);
     expect(result.turnSlots).toBe(2);
   });
 

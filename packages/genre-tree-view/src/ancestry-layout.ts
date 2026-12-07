@@ -1,3 +1,4 @@
+import { assignLanes, reduceAncestryCrossings } from "./ancestry-ordering";
 import type { GenreNodeStyle } from "./types";
 
 export interface GenreAncestryNode extends GenreNodeStyle {
@@ -62,15 +63,9 @@ export function layoutAncestry(currentId: string, nodes: readonly GenreAncestryN
   const compare = (a: string, b: string) => byId.get(a)!.name.localeCompare(byId.get(b)!.name) || a.localeCompare(b);
   rows.reverse().forEach((row) => row.sort((a, b) => compare(a.id, b.id)));
   const parentsByChild = new Map([...parents].map(([id, ids]) => [id, [...ids].sort(compare)]));
-  const column = new Map(rows.flatMap((row) => row.map(({ id }, index) => [id, index - (row.length - 1) / 2] as const)));
-  const rowOf = new Map(rows.flatMap((row, index) => row.map(({ id }) => [id, index] as const)));
-  const laneCounts = { left: 0, right: 0 };
-  const links = rows.flatMap((row) => row.flatMap(({ id: childId }) => parentsByChild.get(childId)!.map((parentId): GenreAncestryLink => {
-    if (rank.get(parentId)! - rank.get(childId)! === 1) return { parentId, childId, lane: null };
-    const position = column.get(parentId)!;
-    const side: keyof typeof laneCounts = position < 0 || (position === 0 && laneCounts.left < laneCounts.right) ? "left" : "right";
-    return { parentId, childId, lane: { side, index: laneCounts[side]++ } };
-  })));
+  const ordered = reduceAncestryCrossings(rows, parentsByChild);
+  const { links, laneCounts } = assignLanes(ordered, parentsByChild);
+  const rowOf = new Map(ordered.flatMap((row, index) => row.map(({ id }) => [id, index] as const)));
   // Lanes that start below a row or end above one share that row gap; the busiest gap sets the room needed.
   const gapUse = new Map<string, number>();
   for (const { parentId, childId, lane } of links) {
@@ -78,5 +73,5 @@ export function layoutAncestry(currentId: string, nodes: readonly GenreAncestryN
     for (const key of [`start-${rowOf.get(parentId)}`, `end-${rowOf.get(childId)}`]) gapUse.set(key, (gapUse.get(key) ?? 0) + 1);
   }
   const turnSlots = Math.max(0, ...gapUse.values());
-  return { rows, links, parentsByChild, laneCounts, turnSlots };
+  return { rows: ordered, links, parentsByChild, laneCounts, turnSlots };
 }
