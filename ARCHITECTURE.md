@@ -186,7 +186,8 @@ pnpm workspace with two members:
   from their parent when the way is clear, and use a side lane when a card blocks the way.
   Horizontal runs that turn in the same row gap take distinct heights, the longest closest to the card.
   A selected genre without ancestors has no section. The graph is independent of the display tree
-  and its zoom breadcrumb.
+  and its zoom breadcrumb. `ancestry-layout.ts` ranks the graph and assigns lanes;
+  `ancestry-routing.ts` turns measured card boxes into SVG paths (pure, so it is unit-tested without a layout engine).
   Other content-only pieces for the host's panel live in `GenreNodePanelContent.tsx`:
   `useGenreNodeRelations(nodes, nodeId, resolver)` (node, parent, children, root-first ancestors, each
   styled), `GenreNodeAncestors`, `GenreNodeFamily` (the mini tree) and `GenreNodeItemCount`, built on
