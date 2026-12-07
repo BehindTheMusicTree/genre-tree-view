@@ -114,4 +114,14 @@ for (const width of [320, 900]) {
     });
     expect(overlaps).toEqual([]);
   });
+  test(`keeps the ports of twenty parents apart on the selected genre in a ${width}px viewport`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 640 });
+    await page.goto("/?ancestry=fan");
+    await expect(page.locator(".gtv-ancestry-edge")).toHaveCount(20);
+    const ports = await page.locator(".gtv-ancestry-edge").evaluateAll((paths) =>
+      paths.map((path) => (path as SVGPathElement).getPointAtLength((path as SVGPathElement).getTotalLength()).x).sort((a, b) => a - b),
+    );
+    const gaps = ports.slice(1).map((x, i) => x - ports[i]);
+    expect(Math.min(...gaps)).toBeGreaterThanOrEqual(2);
+  });
 }

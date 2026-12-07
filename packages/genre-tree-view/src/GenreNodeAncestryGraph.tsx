@@ -14,7 +14,7 @@ const LANE_WIDTH = 12;
 const LANE_TURN = 6;
 const LANE_STEP = 4;
 const CARD_CLEARANCE = 2;
-const MAX_PORT_SPAN = 24;
+const PORT_MARGIN = 8;
 
 type Layout = ReturnType<typeof layoutAncestry>;
 type Link = Layout["links"][number];
@@ -64,8 +64,10 @@ function AncestryDiagram({ currentId, layout, onSelectNode }: Pick<GenreNodeAnce
       const targetX = new Map<Link, number>();
       for (const [childId, group] of incoming) {
         group.sort((a, b) => routes.get(a)!.approachX - routes.get(b)!.approachX || a.parentId.localeCompare(b.parentId));
-        const spacing = Math.min(12, MAX_PORT_SPAN / Math.max(1, group.length - 1));
-        group.forEach((link, index) => targetX.set(link, anchors.get(childId)!.x + (index - (group.length - 1) / 2) * spacing));
+        const child = anchors.get(childId)!;
+        // Ports spread over the card's width so that many parents stay distinguishable.
+        const spacing = Math.min(12, (child.right - child.left - 2 * PORT_MARGIN) / Math.max(1, group.length - 1));
+        group.forEach((link, index) => targetX.set(link, child.x + (index - (group.length - 1) / 2) * spacing));
       }
 
       // Runs turning in the same row gap get distinct heights so that none is drawn over another.
