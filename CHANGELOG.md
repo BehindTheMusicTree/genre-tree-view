@@ -3,6 +3,13 @@
 All notable changes to `@behindthemusictree/genre-tree-view` are documented here.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [10.1.1](https://github.com/BehindTheMusicTree/genre-tree-view/compare/v10.1.0...v10.1.1) (2026-12-07)
+
+
+### Bug Fixes
+
+* **panel:** align ancestry roots and route their links around cards ([#482](https://github.com/BehindTheMusicTree/genre-tree-view/issues/482)) ([a07d1c7](https://github.com/BehindTheMusicTree/genre-tree-view/commit/a07d1c795315e0ba0175c20f065acb59e31d88f9))
+
 ## [10.1.0](https://github.com/BehindTheMusicTree/genre-tree-view/compare/v10.0.11...v10.1.0) (2026-12-06)
 
 
