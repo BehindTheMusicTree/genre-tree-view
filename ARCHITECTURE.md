@@ -212,12 +212,15 @@ pnpm workspace with two members:
   from the first commit where it is attached (even when it mounts after the hook, #448), so a gesture only moves an existing layer instead of rasterizing a fresh one before
   its first frame (#444). Gesture frames and the commit write the transform through one held Web
   Animation that is never cancelled while the hook is mounted: cancelling it, or dropping the
-  promotion, makes Chrome replace the stage's layer (#466). Chrome re-rasters the kept layer sharp
-  at the new scale once a zoom settles; a pure pan never re-rasters.
-  A deep zoom-out below 0.25 (and under half the assumed raster scale) drops the `will-change` hint
-  for two frames: Chrome never lowers the raster scale of a `will-change` layer, so the visible area
-  would raster at scale 1 and starve the tile manager on Android (#475). The held animation keeps
-  the layer promoted; the pulse relies on Chromium cc constants (floor at native scale 1, ratio 0.25).
+  promotion, makes Chrome replace the stage's layer (#466). Chrome does not re-raster a
+  kept `will-change` layer when a zoom settles (only once the ideal scale exceeds the raster scale
+  ~4x), so a zoom-in would stay blurry; a pure pan never re-rasters.
+  Two pulses fix the raster scale by dropping the `will-change` hint for two frames, so cc re-picks it
+  in that commit: a settled zoom-in more than 5% above the assumed raster scale (#488), and a deep
+  zoom-out below 0.25 (and under half the assumed raster scale), where the visible area would raster
+  at scale 1 and starve the tile manager on Android (#475). The held animation keeps the layer
+  promoted; the pulses rely on Chromium cc constants (floor at native scale 1, ratio 0.25, re-raster
+  ratio 4).
   The viewport behaves the same way (#451): the hook mirrors the attached viewport element into
   state, so the shield, wheel/touch listeners, resize observer and click suppression bind to a
   viewport that mounts after the hook and rebind if the element is swapped.

@@ -31,6 +31,11 @@ const STAGE_COMPOSITED_CLASS = "gtv-stage--composited";
 // layer rasters at the native scale (1) at least, unless the ideal scale is below this ratio, where
 // the floor becomes ideal * ratio.
 const STAGE_WILL_CHANGE_MIN_SCALE_RATIO = 0.25;
+// Chromium cc `ShouldAdjustRasterScale`: a will-change layer is only re-rastered on its own once the
+// ideal scale exceeds the raster scale by this ratio; below it a zoomed-in stage stays blurry.
+const STAGE_WILL_CHANGE_RERASTER_RATIO = 4;
+// Zoom-in ratio over the assumed raster scale that is visibly blurry and worth a pulse at settle.
+const STAGE_BLUR_RATIO = 1.05;
 
 // Raster scale cc settles on for a will-change stage at a given zoom (the DPR is already in the
 // layout and the layer's device scale is 1, so the ideal scale is k).
@@ -149,6 +154,7 @@ export function usePanZoom(
   // Raster scale assumed for the stage, and the rAF ids of a pending will-change pulse (see writeStage).
   const rasterScaleRef = useRef<number | null>(null);
   const pulseFramesRef = useRef<number[]>([]);
+  const pulseStageRef = useRef<HTMLElement | null>(null);
   const cancelPulse = useCallback(() => {
     pulseFramesRef.current.forEach(cancelAnimationFrame);
     pulseFramesRef.current = [];
@@ -161,7 +167,10 @@ export function usePanZoom(
     const stage = stageRef.current;
     if (!stage) return;
     if (rasterScaleRef.current === null) rasterScaleRef.current = expectedStageRasterScale(viewRef.current.k);
-    if (!stage.classList.contains(STAGE_COMPOSITED_CLASS)) {
+    // A pulse in flight on this very stage owns the class until its restore frame (the commit that
+    // settles a zoom re-renders before it); any other missing class is a stage that has none yet.
+    const pulsing = pulseFramesRef.current.length > 0 && pulseStageRef.current === stage;
+    if (!pulsing && !stage.classList.contains(STAGE_COMPOSITED_CLASS)) {
       cancelPulse();
       stage.classList.add(STAGE_COMPOSITED_CLASS);
     }
@@ -220,8 +229,8 @@ export function usePanZoom(
   );
 
   // One animation is held for the stage's lifetime: cancelling it re-layerizes the stage, and Chrome
-  // then drops its composited layer and builds a new one (#466). Chrome still re-rasters the kept
-  // layer at the new scale once the value stops changing, so a settled zoom is sharp.
+  // then drops its composited layer and builds a new one (#466). The kept will-change layer is not
+  // re-rastered when the value stops changing (see pulseStage), so a settled zoom-in pulses it.
   const holdStageTransform = useCallback((stage: HTMLElement, transform: string) => {
     const keyframes = [{ transform }, { transform }];
     const animation = stageAnimationRef.current;
@@ -232,6 +241,23 @@ export function usePanZoom(
     animation?.cancel();
     stageAnimationRef.current = stage.animate(keyframes, { duration: Infinity, fill: "forwards" });
   }, []);
+
+  // Drops the will-change hint for two frames so cc re-picks the raster scale in this very commit
+  // (it otherwise keeps a will-change layer's scale until the ideal one is ~4x larger). The held
+  // animation keeps the layer promoted (#466), so only the hint goes.
+  const pulseStage = useCallback((stage: HTMLElement) => {
+    cancelPulse();
+    pulseStageRef.current = stage;
+    stage.classList.remove(STAGE_COMPOSITED_CLASS);
+    const restore = () => {
+      pulseFramesRef.current = [];
+      stage.classList.add(STAGE_COMPOSITED_CLASS);
+    };
+    const first = requestAnimationFrame(() => {
+      pulseFramesRef.current = [requestAnimationFrame(restore)];
+    });
+    pulseFramesRef.current = [first];
+  }, [cancelPulse]);
 
   const writeStage = useCallback(() => {
     const stage = stageRef.current;
@@ -254,26 +280,17 @@ export function usePanZoom(
     // its bounds change, and floors it at the native scale 1 while the ideal scale is >= 0.25
     // (`MinimumRasterContentsScaleForWillChangeTransform`). A deep zoom-out would then raster the
     // whole visible area at scale 1 (hundreds of tiles), exhaust the tile manager and activate with
-    // missing tiles on Android (#475). Without the hint, cc re-picks the raster scale in this very
-    // commit; the held animation keeps the layer promoted (#466), so only the hint is dropped, for two
-    // frames. Below 0.25 the floor is ideal / 4, so the restored hint no longer pins a high scale.
+    // missing tiles on Android (#475). Below 0.25 the floor is ideal / 4, so the restored hint no
+    // longer pins a high scale. A zoom-in is left to cc until it re-rasters on its own (4x), and
+    // commitView pulses the settled scale.
     const raster = rasterScaleRef.current;
     if (hadAnimation && raster !== null && k < STAGE_WILL_CHANGE_MIN_SCALE_RATIO && k < raster / 2) {
-      cancelPulse();
-      stage.classList.remove(STAGE_COMPOSITED_CLASS);
+      pulseStage(stage);
       rasterScaleRef.current = k;
-      const restore = () => {
-        pulseFramesRef.current = [];
-        stage.classList.add(STAGE_COMPOSITED_CLASS);
-      };
-      const first = requestAnimationFrame(() => {
-        pulseFramesRef.current = [requestAnimationFrame(restore)];
-      });
-      pulseFramesRef.current = [first];
-    } else if (raster === null || k > raster) {
+    } else if (raster === null || k > raster * STAGE_WILL_CHANGE_RERASTER_RATIO) {
       rasterScaleRef.current = k;
     }
-  }, [stageRef, notifyView, holdStageTransform, cancelPulse]);
+  }, [stageRef, notifyView, holdStageTransform, pulseStage]);
 
   const commitView = useCallback((notify = true) => {
     if (settleTimerRef.current !== null) {
@@ -287,13 +304,17 @@ export function usePanZoom(
     const { x, y, k } = viewRef.current;
     const stage = stageRef.current;
     cancelPulse();
+    const raster = rasterScaleRef.current;
     rasterScaleRef.current = expectedStageRasterScale(k);
     if (stage) {
       if (!stage.classList.contains(STAGE_COMPOSITED_CLASS)) stage.classList.add(STAGE_COMPOSITED_CLASS);
       const transform = `translate(${x}px, ${y}px) scale(${k})`;
       // The inline value is the fallback without Web Animations and once the hook unmounts.
       stage.style.transform = transform;
-      if (stageAnimationRef.current) holdStageTransform(stage, transform);
+      if (stageAnimationRef.current) {
+        holdStageTransform(stage, transform);
+        if (raster !== null && rasterScaleRef.current > raster * STAGE_BLUR_RATIO) pulseStage(stage);
+      }
     }
     if (gestureShieldRef.current) gestureShieldRef.current.hidden = true;
     notifyView(true);
@@ -304,7 +325,7 @@ export function usePanZoom(
     if (!notify || !onViewportChangeRef.current || !viewport) return;
     const { width, height } = viewport.getBoundingClientRect();
     if (width > 0 && height > 0) onViewportChangeRef.current(viewToViewport({ x, y, k }, width, height));
-  }, [stageRef, viewportRef, notifyView, holdStageTransform, cancelPulse]);
+  }, [stageRef, viewportRef, notifyView, holdStageTransform, cancelPulse, pulseStage]);
 
   // Tracks every currently-down pointer by id so a second touch landing mid-drag is recognized as
   // the start of a pinch rather than treated as an unrelated pan. Two-finger touch pinch normally

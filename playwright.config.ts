@@ -11,7 +11,7 @@ export default defineConfig({
     { name: "chromium-desktop", use: { browserName: "chromium" } },
     // Full Chromium (not the headless shell) rasterizes on a real GPU; only hosts with one opt in (macOS CI job).
     ...(process.env.GTV_GPU_TESTS === "1"
-      ? [{ name: "chromium-gpu", testMatch: /(drag-latency|pinch-raster|pinch-jank)\.spec\.ts$/, use: { browserName: "chromium", channel: "chromium" } }]
+      ? [{ name: "chromium-gpu", testMatch: /(drag-latency|pinch-raster|pinch-jank|zoom-settle-raster)\.spec\.ts$/, use: { browserName: "chromium", channel: "chromium" } }]
       : []),
   ],
   webServer: {
