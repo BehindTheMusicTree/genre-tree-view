@@ -1,17 +1,19 @@
 // Operator command: replay the recorded pinch on a physical Android phone (#475).
 //
-//   pnpm android:pr <PR> [--no-publish]   replay a PR head and publish the sanitized result
+//   pnpm android:pr <PR> [--no-publish] [--confirm <head SHA>]   replay a PR head and publish the sanitized result
 //   pnpm android:pr --qualify             check that the connected phone reproduces #475 on the affected baseline
 //
 // Runs from a clean checkout of origin/main, so the test, the evidence validation and the publication are the
 // trusted versions; only the playground under test is built from the candidate, in a temporary detached worktree
 // without token variables in its environment. Building runs the PR's install scripts and build config on this
-// machine: review the diff first, and never run an unreviewed contribution here.
+// machine: review the diff first, and never run an unreviewed contribution here. `--confirm` replaces the typed
+// confirmation only for your own same-repository PR (android-replay-confirm.mjs).
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline/promises";
+import { confirmationMode, parseArgs } from "./android-replay-confirm.mjs";
 import { VALIDATED, VALIDATED_MODELS, outcomeOf, parseEnvelope } from "./android-replay-evidence.mjs";
 
 const REPO = "BehindTheMusicTree/genre-tree-view";
@@ -133,8 +135,8 @@ async function qualify(model) {
   console.log("\nOnce merged, run pnpm android:pr <PR> again from the updated main.");
 }
 
-async function replayPr(pr, publish) {
-  const view = JSON.parse(run("gh", ["pr", "view", pr, "--repo", REPO, "--json", "state,headRefOid,baseRefName,url"]));
+async function replayPr(pr, publish, confirm) {
+  const view = JSON.parse(run("gh", ["pr", "view", pr, "--repo", REPO, "--json", "state,headRefOid,baseRefName,url,isCrossRepository,author"]));
   if (view.state !== "OPEN" || view.baseRefName !== "main") fail(`PR ${pr} is not open against main`);
   const sha = view.headRefOid;
   git("fetch", "--quiet", "--no-tags", "origin", `refs/pull/${pr}/head`);
@@ -143,7 +145,16 @@ async function replayPr(pr, publish) {
   console.log(`${view.url} @ ${sha}\n${git("diff", "--stat", `origin/main...${sha}`)}`);
   const sensitive = git("diff", "-z", "--no-renames", "--name-only", `origin/main...${sha}`).split("\0").filter((f) => SENSITIVE.test(f));
   if (sensitive.length) console.log(`\nRuns on this machine when installed or built, review closely:\n  ${sensitive.join("\n  ")}`);
-  if ((await ask(`\nType ${sha.slice(0, 12)} to confirm you reviewed this diff and allow it to build here: `)) !== sha.slice(0, 12)) fail("not confirmed");
+  const mode = confirmationMode({
+    confirm,
+    sha,
+    crossRepository: view.isCrossRepository,
+    author: view.author?.login,
+    viewer: run("gh", ["api", "user", "--jq", ".login"]),
+    interactive: Boolean(process.stdin.isTTY),
+  });
+  if (mode === "confirmed") console.log(`\nConfirmed by --confirm for ${sha.slice(0, 12)}.`);
+  else if ((await ask(`\nType ${sha.slice(0, 12)} to confirm you reviewed this diff and allow it to build here: `)) !== sha.slice(0, 12)) fail("not confirmed");
 
   const text = await withBuild(sha, async (dist) => replay(dist, sha));
   if (!text) fail("the replay produced no measurement (setup, device or input error); nothing published");
@@ -158,10 +169,7 @@ async function replayPr(pr, publish) {
 }
 
 async function main() {
-  const args = process.argv.slice(2);
-  const qualifyOnly = args.includes("--qualify");
-  const pr = args.find((a) => !a.startsWith("--"));
-  if (qualifyOnly ? pr : !pr || !/^[1-9]\d{0,6}$/.test(pr)) fail("usage: pnpm android:pr <PR number> [--no-publish] | pnpm android:pr --qualify");
+  const { pr, publish, qualify: qualifyOnly, confirm } = parseArgs(process.argv.slice(2));
 
   git("fetch", "--quiet", "--no-tags", "origin", "main");
   if (git("rev-parse", "HEAD") !== git("rev-parse", "origin/main")) fail("run from a checkout of origin/main (git switch --detach origin/main)");
@@ -172,10 +180,11 @@ async function main() {
   if (qualifyOnly) return qualify(model);
   if (!VALIDATED_MODELS.has(model)) {
     console.log(`${model} is not a validated phone: results count only from phones shown to reproduce #475.`);
+    if (!process.stdin.isTTY) fail(`${model} is not validated; qualify it from an interactive terminal (pnpm android:pr --qualify)`);
     if ((await ask("Replay the affected baseline on it now to check? [y/N] ")).toLowerCase() !== "y") fail(`${model} is not validated; nothing run`);
     return qualify(model);
   }
-  return replayPr(pr, !args.includes("--no-publish"));
+  return replayPr(pr, publish, confirm);
 }
 
 await main().catch((error) => {

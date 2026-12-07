@@ -1,0 +1,37 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { confirmationMode, parseArgs } from "./android-replay-confirm.mjs";
+
+const SHA = "2515cf3073e9a28291e2217e82f6880f979ca640";
+const own = { sha: SHA, crossRepository: false, author: "op", viewer: "op", interactive: false };
+
+test("parses a PR with its flags in any order", () => {
+  assert.deepEqual(parseArgs(["490"]), { pr: "490", publish: true, qualify: false, confirm: undefined });
+  assert.deepEqual(parseArgs(["--confirm", "2515cf3073e9", "490", "--no-publish"]), { pr: "490", publish: false, qualify: false, confirm: "2515cf3073e9" });
+  assert.equal(parseArgs(["--qualify"]).qualify, true);
+});
+
+test("rejects malformed arguments", () => {
+  for (const argv of [[], ["abc"], ["490", "491"], ["490", "--confirm"], ["490", "--yes"], ["--qualify", "490"], ["--qualify", "--confirm", "2515cf3073e9"]]) {
+    assert.throws(() => parseArgs(argv), /usage/, argv.join(" "));
+  }
+});
+
+test("asks in a terminal and refuses a non-interactive run without --confirm", () => {
+  assert.equal(confirmationMode({ ...own, interactive: true }), "ask");
+  assert.throws(() => confirmationMode(own), /interactive terminal/);
+});
+
+test("--confirm covers the operator's own same-repository PR at that head", () => {
+  assert.equal(confirmationMode({ ...own, confirm: "2515cf3073e9" }), "confirmed");
+  assert.equal(confirmationMode({ ...own, confirm: SHA, interactive: true }), "confirmed");
+});
+
+test("--confirm refuses another head, a short prefix, a fork or someone else's PR", () => {
+  assert.throws(() => confirmationMode({ ...own, confirm: "cd610570f4cf" }), /not the PR head/);
+  assert.throws(() => confirmationMode({ ...own, confirm: "2515cf3" }), /at least its first 12/);
+  assert.throws(() => confirmationMode({ ...own, confirm: "2515CF3073E9" }), /not the PR head/);
+  assert.throws(() => confirmationMode({ ...own, confirm: "2515cf3073e9", crossRepository: true }), /fork/);
+  assert.throws(() => confirmationMode({ ...own, confirm: "2515cf3073e9", author: "someone" }), /your own PRs/);
+  assert.throws(() => confirmationMode({ ...own, confirm: "2515cf3073e9", author: undefined }), /your own PRs/);
+});
