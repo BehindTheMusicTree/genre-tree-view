@@ -3,6 +3,13 @@
 All notable changes to `@behindthemusictree/genre-tree-view` are documented here.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [10.1.2](https://github.com/BehindTheMusicTree/genre-tree-view/compare/v10.1.1...v10.1.2) (2026-12-07)
+
+
+### Bug Fixes
+
+* avoid missing tiles on deep Android zoom-out ([#484](https://github.com/BehindTheMusicTree/genre-tree-view/issues/484)) ([271d509](https://github.com/BehindTheMusicTree/genre-tree-view/commit/271d5099f6f8c0131706b5d5012680c5db414023))
+
 ## [10.1.1](https://github.com/BehindTheMusicTree/genre-tree-view/compare/v10.1.0...v10.1.1) (2026-12-07)
 
 
