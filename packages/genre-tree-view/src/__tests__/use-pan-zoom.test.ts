@@ -1761,6 +1761,37 @@ describe("usePanZoom stage raster pulse (#475)", () => {
     cleanup();
   });
 
+  const release = () =>
+    act(() => {
+      window.dispatchEvent(new PointerEvent("pointerup", { pointerId: 1 }));
+      window.dispatchEvent(new PointerEvent("pointerup", { pointerId: 2 }));
+    });
+
+  it("pulses the will-change class when a zoom-in settles above the raster scale (#488)", async () => {
+    const { stage, animate, cancel, frame, cleanup } = setup();
+    await frame(1.5);
+    await frame(2.5);
+    release();
+    expect(stage.classList.contains(COMPOSITED)).toBe(false);
+    await nextFrame();
+    expect(stage.classList.contains(COMPOSITED)).toBe(false);
+    await nextFrame();
+    expect(stage.classList.contains(COMPOSITED)).toBe(true);
+    expect(animate).toHaveBeenCalledOnce();
+    expect(cancel).not.toHaveBeenCalled();
+    cleanup();
+  });
+
+  it("does not pulse at settle when the zoom stays at the raster scale", async () => {
+    const { stage, frame, cleanup } = setup();
+    await frame(1.02);
+    release();
+    expect(stage.classList.contains(COMPOSITED)).toBe(true);
+    await nextFrame();
+    expect(stage.classList.contains(COMPOSITED)).toBe(true);
+    cleanup();
+  });
+
   it("cancels a pending restore frame on unmount", async () => {
     const { stage, frame, cleanup } = setup();
     await frame(0.468);
