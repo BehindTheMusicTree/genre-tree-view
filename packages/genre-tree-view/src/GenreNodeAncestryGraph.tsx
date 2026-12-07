@@ -2,6 +2,7 @@ import { PanelSection } from "@behindthemusictree/ui";
 import { useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 
 import { layoutAncestry, type GenreAncestryEdge, type GenreAncestryNode } from "./ancestry-layout";
+import { LANE_STEP, LANE_TURN, LANE_WIDTH, routeAncestryLinks } from "./ancestry-routing";
 
 export interface GenreNodeAncestryGraphProps {
   currentId: string;
@@ -10,38 +11,28 @@ export interface GenreNodeAncestryGraphProps {
   onSelectNode: (id: string) => void;
 }
 
-const LANE_WIDTH = 12;
-const LANE_TURN = 12;
-
 type Layout = ReturnType<typeof layoutAncestry>;
 
 function AncestryDiagram({ currentId, layout, onSelectNode }: Pick<GenreNodeAncestryGraphProps, "currentId" | "onSelectNode"> & { layout: Layout }) {
-  const { rows, links, parentsByChild, laneCount } = layout;
+  const { rows, links, parentsByChild, laneCounts, turnSlots } = layout;
   const canvas = useRef<HTMLDivElement>(null);
   const descriptionId = useId();
   const [paths, setPaths] = useState<string[]>([]);
   const columns = Math.max(...rows.map((row) => row.length));
   const names = new Map(rows.flat().map(({ id, name }) => [id, name]));
+  const rowGap = Math.max(32, 2 * (LANE_TURN + turnSlots * LANE_STEP));
 
   useLayoutEffect(() => {
     const diagram = canvas.current!;
     const elements = Array.from(diagram.querySelectorAll<HTMLLIElement>("li[data-ancestry-id]"));
     const measure = () => {
-      const anchors = new Map(elements.map((element) => [element.dataset.ancestryId, {
-        x: element.offsetLeft + element.offsetWidth / 2,
-        top: element.offsetTop,
-        bottom: element.offsetTop + element.offsetHeight,
-      }]));
-      const next = links.map(({ parentId, childId, lane }) => {
-        const parent = anchors.get(parentId)!;
-        const child = anchors.get(childId)!;
-        if (lane !== null) {
-          const x = diagram.clientWidth - (laneCount - lane) * LANE_WIDTH;
-          return `M${parent.x},${parent.bottom} v${LANE_TURN} H${x} V${child.top - LANE_TURN} H${child.x} V${child.top}`;
-        }
-        const bend = (parent.bottom + child.top) / 2;
-        return `M${parent.x},${parent.bottom} C${parent.x},${bend} ${child.x},${bend} ${child.x},${child.top}`;
-      });
+      const anchors = new Map(elements.map((element) => {
+        const { offsetLeft: left, offsetTop: top, offsetWidth: width, offsetHeight: height } = element;
+        return [element.dataset.ancestryId!, { left, right: left + width, x: left + width / 2, top, bottom: top + height }];
+      }));
+      const { paddingLeft, paddingRight } = getComputedStyle(diagram);
+      const lanePadding = { left: Number.parseFloat(paddingLeft), right: Number.parseFloat(paddingRight) };
+      const next = routeAncestryLinks(links, anchors, lanePadding, diagram.clientWidth);
       setPaths((previous) => previous.length === next.length && previous.every((path, i) => path === next[i]) ? previous : next);
     };
     measure();
@@ -49,15 +40,19 @@ function AncestryDiagram({ currentId, layout, onSelectNode }: Pick<GenreNodeAnce
     observer.observe(diagram);
     elements.forEach((element) => observer.observe(element));
     return () => observer.disconnect();
-  }, [links, laneCount]);
+  }, [links]);
 
   return (
     <div className="gtv-ancestry-scroll">
-      <div className="gtv-ancestry-canvas" ref={canvas} style={{ paddingRight: laneCount ? (laneCount + 1) * LANE_WIDTH : undefined }}>
+      <div className="gtv-ancestry-canvas" ref={canvas} style={{
+        "--gtv-ancestry-columns": columns * 2,
+        "--gtv-ancestry-left-lanes": `${laneCounts.left * LANE_WIDTH}px`,
+        "--gtv-ancestry-right-lanes": `${laneCounts.right * LANE_WIDTH}px`,
+      } as CSSProperties}>
         <svg className="gtv-ancestry-links" aria-hidden="true">
           {paths.map((path, index) => <path className="gtv-ancestry-edge" key={index} d={path} />)}
         </svg>
-        <ul className="gtv-ancestry-nodes" role="list" aria-label="Genre ancestry" style={{ "--gtv-ancestry-columns": columns * 2 } as CSSProperties}>
+        <ul className="gtv-ancestry-nodes" role="list" aria-label="Genre ancestry" style={{ rowGap }}>
           {rows.flatMap((row, rowIndex) => row.map(({ id, name, fill, textColor }, columnIndex) => {
             const current = id === currentId;
             const parents = parentsByChild.get(id)!;
