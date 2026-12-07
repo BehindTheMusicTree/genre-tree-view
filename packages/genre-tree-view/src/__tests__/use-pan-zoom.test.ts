@@ -1662,3 +1662,112 @@ describe("usePanZoom subscribeView", () => {
     expect(result.current.subscribeView).toBe(first);
   });
 });
+
+// #475: a will-change layer keeps a high raster scale, so a deep zoom-out floods the tile manager.
+describe("usePanZoom stage raster pulse (#475)", () => {
+  const COMPOSITED = "gtv-stage--composited";
+
+  function setup() {
+    const viewport = document.createElement("div");
+    document.body.appendChild(viewport);
+    viewport.getBoundingClientRect = () => ({ left: 0, top: 0, right: 1000, bottom: 1000, width: 1000, height: 1000 }) as DOMRect;
+    const stage = document.createElement("div");
+    const cancel = vi.fn();
+    const setKeyframes = vi.fn();
+    const animate = vi.fn().mockReturnValue({ cancel, effect: { target: stage, setKeyframes } });
+    stage.animate = animate;
+    const hook = renderHook(() => usePanZoom({ current: viewport }, undefined, { current: stage }));
+    const down = (pointerId: number, clientX: number) =>
+      act(() => {
+        hook.result.current.handlePointerDown({ pointerId, button: 0, clientX, clientY: 500, target: viewport, preventDefault: () => {} } as unknown as React.PointerEvent);
+      });
+    down(1, 400);
+    down(2, 600);
+    const move = (distance: number) =>
+      act(() => {
+        window.dispatchEvent(new PointerEvent("pointermove", { pointerId: 1, clientX: 500 - distance / 2, clientY: 500 }));
+        window.dispatchEvent(new PointerEvent("pointermove", { pointerId: 2, clientX: 500 + distance / 2, clientY: 500 }));
+      });
+    // Baseline move (200px apart = scale 1); with ZOOM_PINCH_SCALE_SPEED = 1 the scale is distance / 200.
+    move(200);
+    // One frame per scale, with the stage's class sampled right after the write.
+    const frame = async (k: number) => {
+      move(200 * k);
+      await nextFrame();
+      return stage.classList.contains(COMPOSITED);
+    };
+    const cleanup = () => {
+      hook.unmount();
+      viewport.remove();
+    };
+    return { stage, animate, cancel, frame, cleanup, hook, move };
+  }
+
+  it("drops the will-change class for the frame of a deep zoom-out, then restores it two frames later", async () => {
+    const { stage, animate, cancel, frame, cleanup } = setup();
+    expect(await frame(0.468)).toBe(true);
+    expect(await frame(0.096)).toBe(false);
+    await nextFrame();
+    expect(stage.classList.contains(COMPOSITED)).toBe(false);
+    await nextFrame();
+    expect(stage.classList.contains(COMPOSITED)).toBe(true);
+    expect(animate).toHaveBeenCalledOnce();
+    expect(cancel).not.toHaveBeenCalled();
+    cleanup();
+  });
+
+  it("pulses only when the scale halves below the assumed raster scale and 0.25", async () => {
+    const { stage, frame, cleanup } = setup();
+    const pulsed: number[] = [];
+    await frame(0.5);
+    for (const k of [0.4, 0.2, 0.15, 0.09, 0.05]) {
+      stage.classList.add(COMPOSITED);
+      if (!(await frame(k))) pulsed.push(k);
+    }
+    expect(pulsed).toEqual([0.2, 0.09]);
+    cleanup();
+  });
+
+  it("does not pulse on the first frame, on zoom-in, or on pan", async () => {
+    const { stage, frame, cleanup, hook } = setup();
+    expect(await frame(0.1)).toBe(true);
+    expect(await frame(0.5)).toBe(true);
+    expect(await frame(1.5)).toBe(true);
+    expect(await frame(1.2)).toBe(true);
+    act(() => {
+      window.dispatchEvent(new PointerEvent("pointerup", { pointerId: 2 }));
+    });
+    act(() => {
+      window.dispatchEvent(new PointerEvent("pointermove", { pointerId: 1, clientX: 300, clientY: 500 }));
+    });
+    await nextFrame();
+    expect(stage.classList.contains(COMPOSITED)).toBe(true);
+    expect(hook.result.current.zoomScale).toBeGreaterThan(0);
+    cleanup();
+  });
+
+  it("restores the class at once when the gesture commits", async () => {
+    const { stage, frame, cleanup } = setup();
+    await frame(0.468);
+    expect(await frame(0.096)).toBe(false);
+    act(() => {
+      window.dispatchEvent(new PointerEvent("pointerup", { pointerId: 1 }));
+      window.dispatchEvent(new PointerEvent("pointerup", { pointerId: 2 }));
+    });
+    expect(stage.classList.contains(COMPOSITED)).toBe(true);
+    await nextFrame();
+    await nextFrame();
+    expect(stage.classList.contains(COMPOSITED)).toBe(true);
+    cleanup();
+  });
+
+  it("cancels a pending restore frame on unmount", async () => {
+    const { stage, frame, cleanup } = setup();
+    await frame(0.468);
+    expect(await frame(0.096)).toBe(false);
+    cleanup();
+    await nextFrame();
+    await nextFrame();
+    expect(stage.classList.contains(COMPOSITED)).toBe(false);
+  });
+});
