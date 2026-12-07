@@ -9,6 +9,9 @@ const DOC_FILES = new Set(["README.md", "ARCHITECTURE.md", "CONTRIBUTING.md", "C
 const DOC_PREFIXES = [".github/skills/", "docs/"];
 // The validated phones change which results count, not what renders; the qualification counts go in the entry.
 const RELEASE_METADATA = new Set([".release-please-manifest.json", "browser/android/physical/validated-devices.json"]);
+// Test-only files that no build, preview or replay imports: unit tests under a package's `__tests__` and the desktop browser
+// specs at the top of browser/. Helpers shared with the replay (browser/gesture-geometry.ts) and browser/android/ stay required.
+const TEST_ONLY = [/^(packages|apps)\/[^/]+\/src\/(?:.+\/)?__tests__\/.+\.test\.tsx?$/, /^browser\/[^/]+\.spec\.ts$/];
 export const VERSIONED_MANIFESTS = new Set(["packages/genre-tree-view/package.json"]);
 
 const required = (reason) => ({ required: true, reason });
@@ -17,11 +20,16 @@ export function classifyAndroidReplay(changes, verifiedVersionOnly = new Set()) 
   if (!Array.isArray(changes) || changes.length === 0) return required("empty or malformed diff");
   const verified = verifiedVersionOnly instanceof Set ? verifiedVersionOnly : new Set();
   let versionOnly = false;
+  let testOnly = false;
   for (const entry of changes) {
     if (!Array.isArray(entry) || entry.length !== 2) return required("empty or malformed diff");
     const [status, path] = entry;
     if (typeof status !== "string" || !status || typeof path !== "string" || !path) return required("empty or malformed diff");
     if (DOC_FILES.has(path) || RELEASE_METADATA.has(path) || DOC_PREFIXES.some((p) => path.startsWith(p))) continue;
+    if (TEST_ONLY.some((re) => re.test(path))) {
+      testOnly = true;
+      continue;
+    }
     if (status === "M" && VERSIONED_MANIFESTS.has(path) && verified.has(path)) {
       versionOnly = true;
       continue;
@@ -30,7 +38,7 @@ export function classifyAndroidReplay(changes, verifiedVersionOnly = new Set()) 
   }
   return {
     required: false,
-    reason: versionOnly ? "documentation and verified version-only change" : "documentation only",
+    reason: versionOnly ? "documentation and verified version-only change" : testOnly ? "documentation and test-only change" : "documentation only",
   };
 }
 
