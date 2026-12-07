@@ -58,6 +58,12 @@ only, without reviewers or wait timer: `android-replay-route.yml`
 (`pull_request_target`, which runs on `main`) and `android-replay-publish.yml`
 (dispatched on `main`) can use it, workflows from PR branches cannot.
 
+GitHub blocks `pull_request_target` in public repositories unless an Actions event
+policy allows it: the org policy `android-replay-route-pull-request-target`, declared
+in `github-config` (`org-actions-policies/android-replay-route.json`), allows it for
+`android-replay-route.yml` only. Without it every route run ends in `startup_failure`
+and the check is never written. Renaming the workflow file needs the same change there.
+
 ```sh
 repo=BehindTheMusicTree/genre-tree-view
 gh api -X PUT "repos/$repo/environments/android-replay" --input - <<'JSON'
@@ -111,5 +117,6 @@ status does not unblock the PR (the requirement is bound to the App).
 
 To rotate the key, generate a new one, replace the environment secret, check one
 route run, then delete the old key on the App's page. To remove the check, first
-drop it from `required-checks.json` in `github-config`, then delete the workflows,
+drop it from `required-checks.json` in `github-config`, along with the Actions policy
+in `org-actions-policies/`, then delete the workflows,
 the environment, the variables and the App.
