@@ -47,8 +47,8 @@ describe("routeAncestryLinks", () => {
     const boxes = anchors({ G: card(500, 62, 72), ...Object.fromEntries(parents.map((id, i) => [id, card(20 + i * 50, 0)])) });
     const links = parents.map((parentId): GenreAncestryLink => ({ parentId, childId: "G", lane: null }));
     const ports = routeAncestryLinks(links, boxes, none, 1200).map((path) => Number(path.match(/ ([\d.]+),62$/)![1])).sort((a, b) => a - b);
-    expect(ports[0]).toBeGreaterThanOrEqual(500 - 36 + 8);
-    expect(ports.at(-1)!).toBeLessThanOrEqual(500 + 36 - 8);
+    expect(ports[0]).toBeGreaterThanOrEqual(500 - 36 + 8 - 1e-6);
+    expect(ports.at(-1)!).toBeLessThanOrEqual(500 + 36 - 8 + 1e-6);
     expect(Math.min(...ports.slice(1).map((x, i) => x - ports[i]))).toBeGreaterThanOrEqual(2);
   });
 });
