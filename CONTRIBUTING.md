@@ -176,8 +176,9 @@ The check is required on `main`, so a PR that waits cannot merge, auto-merge
 included, until an operator publishes a replay of that exact commit, on a
 validated phone, with no missing tiles. A replay with missing tiles turns the check
 red. An invalid replay (no phone, setup error, incomplete trace, no render passes,
-no zoom-out, phone not validated) publishes nothing. Agents cannot run this check;
-an agent whose PR waits for it must say so in the PR description and in its report.
+no zoom-out, phone not validated) publishes nothing. An agent may replay only
+its own PR, under the conditions in `AGENTS.md`; otherwise it says in the PR description
+and in its report that the PR waits for a replay.
 
 To replay a PR, from a clean checkout of `origin/main` with dependencies installed
 and a validated phone connected:
@@ -187,8 +188,17 @@ git switch --detach origin/main && pnpm install --frozen-lockfile
 pnpm android:pr <PR>          # add --no-publish to measure without publishing
 ```
 
+`pnpm android:pr --check-device` only checks the phone: it exits 0 when a
+validated phone is connected and 1 with the reason otherwise, and builds nothing.
+
 The command shows the diff and the files that run during install or build, and
-asks you to confirm the head commit after review. It builds that commit in a
+asks you to type the head commit after review. `--confirm <SHA>` (at least its first
+12 characters) replaces the prompt, for a shell without a terminal or an agent replaying
+its own PR, but only for a branch of this repository whose PR and commits (author
+and committer) all belong to the GitHub account running the replay (GitHub's own
+`web-flow` committer, used by "Update branch", is accepted). Any other PR
+needs the typed confirmation, and without a terminal the command stops. GitHub links
+unsigned commits to accounts by email, so this check stops mistakes, not forgery. It builds that commit in a
 temporary worktree without token variables, runs the trusted `main` test against
 the candidate playground and dispatches `android-replay-publish.yml` with a
 whitelisted summary (`scripts/android-replay-evidence.mjs`). The publisher accepts
