@@ -53,6 +53,32 @@ import "@behindthemusictree/genre-tree-view/styles.css";
 <GenreTreeWheel nodes={nodes} onRootSelect={(rootId) => console.log(rootId)} />;
 ```
 
+### Testing in a DOM emulator
+
+The pan/zoom stage and the radial screen labels hold a Web Animation with
+`duration: Infinity` (see `ARCHITECTURE.md`, Gesture hit testing). Browsers accept that value, and the
+Web Animations spec allows it. jsdom has no `Element.animate`, so the library skips that path
+there. happy-dom 21 does two things the spec does not:
+
+- it throws `Invalid animation timing options` for an infinite duration;
+- it reports the `AbortError` from a cancelled animation as an unhandled rejection.
+
+This is tracked in [capricorn86/happy-dom#2655](https://github.com/capricorn86/happy-dom/issues/2655).
+Until it is fixed, add this to the Vitest setup file of a happy-dom test suite:
+
+```ts
+const nativeAnimate = Element.prototype.animate;
+Element.prototype.animate = function animate(keyframes, options) {
+  const timing =
+    typeof options === "object" && options?.duration === Infinity
+      ? { ...options, duration: Number.MAX_SAFE_INTEGER }
+      : options;
+  const animation = nativeAnimate.call(this, keyframes, timing);
+  animation.finished.catch(() => {});
+  return animation;
+};
+```
+
 ## Development
 
 ```bash
