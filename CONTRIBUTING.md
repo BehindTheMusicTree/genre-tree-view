@@ -188,6 +188,9 @@ git switch --detach origin/main && pnpm install --frozen-lockfile
 pnpm android:pr <PR>          # add --no-publish to measure without publishing
 ```
 
+`pnpm android:pr --check-device` only checks the phone: it exits 0 when a
+validated phone is connected and 1 with the reason otherwise, and builds nothing.
+
 The command shows the diff and the files that run during install or build, and
 asks you to type the head commit after review. `--confirm <SHA>` (at least its first
 12 characters) replaces the prompt, for a shell without a terminal or an agent replaying

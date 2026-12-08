@@ -2,6 +2,7 @@
 //
 //   pnpm android:pr <PR> [--no-publish] [--confirm <head SHA>]   replay a PR head and publish the sanitized result
 //   pnpm android:pr --qualify             check that the connected phone reproduces #475 on the affected baseline
+//   pnpm android:pr --check-device        exit 0 when a validated phone is connected, 1 with the reason otherwise
 //
 // Runs from a clean checkout of origin/main, so the test, the evidence validation and the publication are the
 // trusted versions; only the playground under test is built from the candidate, in a temporary detached worktree
@@ -176,7 +177,15 @@ async function replayPr(pr, publish, confirm) {
 }
 
 async function main() {
-  const { pr, publish, qualify: qualifyOnly, confirm } = parseArgs(process.argv.slice(2));
+  const { pr, publish, qualify: qualifyOnly, checkDevice, confirm } = parseArgs(process.argv.slice(2));
+
+  // Lets an agent see whether a replay can run before preparing a trusted checkout; it builds and runs nothing.
+  if (checkDevice) {
+    const model = detectModel();
+    if (!VALIDATED_MODELS.has(model)) fail(`${model} is connected but not a validated phone (pnpm android:pr --qualify)`);
+    console.log(`${model}: validated phone connected`);
+    return;
+  }
 
   git("fetch", "--quiet", "--no-tags", "origin", "main");
   if (git("rev-parse", "HEAD") !== git("rev-parse", "origin/main")) fail("run from a checkout of origin/main (git switch --detach origin/main)");
