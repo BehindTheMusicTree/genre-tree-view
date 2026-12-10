@@ -46,6 +46,7 @@ export type {
 export type {
   GenreNodeAncestorsProps,
   GenreNodeFamilyProps,
+  GenreNodeIconRenderer,
   GenreNodeItemCountProps,
   GenreNodeRelations,
   InfoPanelChild,
