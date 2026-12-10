@@ -30,6 +30,9 @@ export interface GenreTreeNode {
    * in the layout. Non-muted dots are drawn on their own, larger size scale, and muted dots never
    * hide a non-muted node's label. */
   muted?: boolean;
+  /** A regional overview genre (e.g. "Music of France"). Only read by GenreNodeFamily, which lists
+   * overview children after ordinary ones; the icon is the host's choice (`renderNodeIcon`). */
+  isOverview?: boolean;
 }
 
 export type GenreTreePlayState = "playing" | "paused" | "loading";

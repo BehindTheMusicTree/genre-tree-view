@@ -123,6 +123,95 @@ describe("content pieces", () => {
     expect(onSelectNode).toHaveBeenCalledWith("root");
   });
 
+  describe("overview genres", () => {
+    const related = (id: string, parentId: string | null, itemCount: number, isOverview?: boolean) => ({
+      node: { id, parentId, name: id, itemCount, isOverview },
+      fill: `rgb(${itemCount}, 0, 0)`,
+      textColor: "#fff",
+    });
+    const children = [
+      related("a", "self", 3),
+      related("ov1", "self", 9, true),
+      related("b", "self", 5),
+      related("ov2", "self", 1, true),
+    ];
+    const planet = (node: GenreTreeNode) => (node.isOverview ? <svg data-testid="planet" /> : null);
+    const renderFamily = (
+      props: { selfOverview?: boolean; parentOverview?: boolean; renderNodeIcon?: typeof planet } = {},
+      onSelectNode: (nodeId: string) => void = () => {},
+    ) =>
+      render(
+        <GenreNodeFamily
+          node={{ id: "self", parentId: "parent", name: "self", itemCount: 20, isOverview: props.selfOverview }}
+          fill="rgb(20, 0, 0)"
+          textColor="#fff"
+          parentNode={related("parent", null, 30, props.parentOverview)}
+          childNodes={children}
+          onSelectNode={onSelectNode}
+          renderNodeIcon={props.renderNodeIcon}
+        />,
+      ).container;
+    const childNames = (container: HTMLElement) =>
+      Array.from(container.querySelectorAll(".gtv-info-panel-mini-tree-children button")).map((b) =>
+        b.getAttribute("title"),
+      );
+
+    it("lists ordinary children first, then overview ones, each by item count", () => {
+      expect(childNames(renderFamily({ renderNodeIcon: planet }))).toEqual(["b", "a", "ov1", "ov2"]);
+    });
+
+    it("draws the injected icon in place of an overview child's dot, at its size and colour", () => {
+      const onSelectNode = vi.fn();
+      const container = renderFamily({ renderNodeIcon: planet }, onSelectNode);
+      const icons = Array.from(container.querySelectorAll<HTMLElement>(".gtv-info-panel-mini-icon"));
+      expect(icons.map((icon) => icon.closest("button")?.getAttribute("title"))).toEqual(["ov1", "ov2"]);
+      expect(icons.map((icon) => icon.querySelector("[data-testid=planet]") !== null)).toEqual([true, true]);
+      expect(icons.map((icon) => [icon.style.width, icon.style.height])).toEqual([
+        ["32px", "32px"],
+        ["32px", "32px"],
+      ]);
+      expect(icons.map((icon) => icon.style.color)).toEqual(["rgb(9, 0, 0)", "rgb(1, 0, 0)"]);
+      expect(container.querySelectorAll(".gtv-info-panel-mini-dot")).toHaveLength(4);
+      fireEvent.click(screen.getByRole("button", { name: "ov1" }));
+      expect(onSelectNode).toHaveBeenCalledWith("ov1");
+    });
+
+    it("draws the icon for an overview parent and an overview selected node too", () => {
+      const container = renderFamily({ renderNodeIcon: planet, selfOverview: true, parentOverview: true });
+      for (const slot of [".gtv-info-panel-mini-tree-parent", ".gtv-info-panel-mini-tree-current"]) {
+        const chip = container.querySelector(slot)!;
+        expect(chip.querySelector(".gtv-info-panel-mini-icon [data-testid=planet]")).not.toBeNull();
+        expect(chip.querySelector(".gtv-info-panel-mini-dot")).toBeNull();
+      }
+    });
+
+    it("keeps the dot when the renderer returns a value React draws nothing for", () => {
+      for (const empty of [false, true, "", undefined]) {
+        const { container, unmount } = render(
+          <GenreNodeFamily
+            node={{ id: "self", parentId: null, name: "self", itemCount: 1 }}
+            fill="#000"
+            textColor="#fff"
+            parentNode={null}
+            childNodes={children}
+            onSelectNode={() => {}}
+            renderNodeIcon={() => empty}
+          />,
+        );
+        expect(container.querySelectorAll(".gtv-info-panel-mini-icon")).toHaveLength(0);
+        expect(container.querySelectorAll(".gtv-info-panel-mini-dot")).toHaveLength(5);
+        unmount();
+      }
+    });
+
+    it("keeps every dot without a renderer, still listing overview children last", () => {
+      const container = renderFamily();
+      expect(container.querySelectorAll(".gtv-info-panel-mini-icon")).toHaveLength(0);
+      expect(container.querySelectorAll(".gtv-info-panel-mini-dot")).toHaveLength(6);
+      expect(childNames(container)).toEqual(["b", "a", "ov1", "ov2"]);
+    });
+  });
+
   it("shows the item count with its label", () => {
     render(<GenreNodeItemCount node={NODES[1]} label="Tracks" />);
     expect(screen.getByText("Tracks")).toBeTruthy();

@@ -1,5 +1,5 @@
 import { FieldList, PanelSection } from "@behindthemusictree/ui";
-import { CSSProperties, Ref, useLayoutEffect, useMemo, useRef } from "react";
+import { CSSProperties, ReactNode, Ref, useLayoutEffect, useMemo, useRef } from "react";
 
 import { buildTreeIndex } from "./tree-index";
 import { GenreNodeStyle, GenreNodeStyleResolver, GenreTreeNode } from "./types";
@@ -8,6 +8,16 @@ import { GenreNodeStyle, GenreNodeStyleResolver, GenreTreeNode } from "./types";
 // every node at one size instead of scaling by count.
 const MINI_NODE_DIAMETER = 32;
 const MINI_NODE_FONT_SIZE = 14;
+
+/** Draws a node's icon in place of its dot in the Family mini tree. `null`, `undefined`, a boolean or
+ * `""` keeps the dot, so `node.isOverview && <Icon />` works. */
+export type GenreNodeIconRenderer = (node: GenreTreeNode) => ReactNode;
+
+// React renders nothing for these, so they would leave an empty box instead of the dot.
+const hasIcon = (icon: ReactNode) => icon != null && typeof icon !== "boolean" && icon !== "";
+
+const byOverviewThenCount = (a: InfoPanelChild, b: InfoPanelChild) =>
+  Number(!!a.node.isOverview) - Number(!!b.node.isOverview) || b.node.itemCount - a.node.itemCount;
 
 /** A related node styled to match exactly how it renders as its own `gtv-node-rect` out in the
  * tree (solid vs. tinted fill, light vs. dark text). The styling is renderer-specific (e.g.
@@ -48,13 +58,27 @@ export function useGenreNodeRelations(
   }, [index, nodeId, resolveStyle]);
 }
 
-function miniNodeContent(target: GenreTreeNode, background: string, labelRef?: Ref<HTMLSpanElement>) {
+function miniNodeContent(
+  target: GenreTreeNode,
+  background: string,
+  labelRef?: Ref<HTMLSpanElement>,
+  icon?: ReactNode,
+) {
   return (
     <>
-      <span
-        className="gtv-info-panel-mini-dot"
-        style={{ background, width: MINI_NODE_DIAMETER, height: MINI_NODE_DIAMETER }}
-      />
+      {hasIcon(icon) ? (
+        <span
+          className="gtv-info-panel-mini-icon"
+          style={{ color: background, width: MINI_NODE_DIAMETER, height: MINI_NODE_DIAMETER }}
+        >
+          {icon}
+        </span>
+      ) : (
+        <span
+          className="gtv-info-panel-mini-dot"
+          style={{ background, width: MINI_NODE_DIAMETER, height: MINI_NODE_DIAMETER }}
+        />
+      )}
       <span ref={labelRef} className="gtv-info-panel-mini-label" style={{ fontSize: MINI_NODE_FONT_SIZE }}>
         {target.name}
       </span>
@@ -66,9 +90,10 @@ interface NodeChipProps {
   related: InfoPanelChild;
   onSelectNode: (nodeId: string) => void;
   labelRef?: Ref<HTMLSpanElement>;
+  renderNodeIcon?: GenreNodeIconRenderer;
 }
 
-function NodeChip({ related, onSelectNode, labelRef }: NodeChipProps) {
+function NodeChip({ related, onSelectNode, labelRef, renderNodeIcon }: NodeChipProps) {
   return (
     <button
       type="button"
@@ -76,16 +101,24 @@ function NodeChip({ related, onSelectNode, labelRef }: NodeChipProps) {
       title={related.node.name}
       onClick={() => onSelectNode(related.node.id)}
     >
-      {miniNodeContent(related.node, related.fill, labelRef)}
+      {miniNodeContent(related.node, related.fill, labelRef, renderNodeIcon?.(related.node))}
     </button>
   );
 }
 
 /** The selected node itself: drawn like a relative, with a bolder ring, and not clickable. */
-function CurrentNodeChip({ node, fill }: { node: GenreTreeNode; fill: string }) {
+function CurrentNodeChip({
+  node,
+  fill,
+  renderNodeIcon,
+}: {
+  node: GenreTreeNode;
+  fill: string;
+  renderNodeIcon?: GenreNodeIconRenderer;
+}) {
   return (
     <span className="gtv-info-panel-child gtv-info-panel-mini-tree-current" title={node.name} aria-current="true">
-      {miniNodeContent(node, fill)}
+      {miniNodeContent(node, fill, undefined, renderNodeIcon?.(node))}
     </span>
   );
 }
@@ -123,11 +156,23 @@ export interface GenreNodeFamilyProps extends GenreNodeStyle {
   childNodes: InfoPanelChild[];
   /** Fired with the id of the parent or child chip that was clicked. */
   onSelectNode: (nodeId: string) => void;
+  /** Draws a chip's icon (parent, node or child) in place of its dot, at the dot's size, with the
+   * node's fill as CSS `color` (for `currentColor` icons). See `GenreNodeIconRenderer` for the values
+   * that keep the dot. The selected node's thicker ring belongs to the dot: an icon draws none. */
+  renderNodeIcon?: GenreNodeIconRenderer;
 }
 
-/** Collapsible "Family" section: a mini tree of the node's parent, itself and its children. */
-export function GenreNodeFamily({ node, fill, parentNode, childNodes, onSelectNode }: GenreNodeFamilyProps) {
-  const sortedChildNodes = [...childNodes].sort((a, b) => b.node.itemCount - a.node.itemCount);
+/** Collapsible "Family" section: a mini tree of the node's parent, itself and its children.
+ * Children are sorted by `itemCount`, with `isOverview` children after the others. */
+export function GenreNodeFamily({
+  node,
+  fill,
+  parentNode,
+  childNodes,
+  onSelectNode,
+  renderNodeIcon,
+}: GenreNodeFamilyProps) {
+  const sortedChildNodes = [...childNodes].sort(byOverviewThenCount);
   const miniTreeRef = useRef<HTMLDivElement>(null);
   const parentLabelRef = useRef<HTMLSpanElement>(null);
   const parentLabelSpace = parentNode
@@ -154,13 +199,18 @@ export function GenreNodeFamily({ node, fill, parentNode, childNodes, onSelectNo
       <div ref={miniTreeRef} className="gtv-info-panel-mini-tree" style={parentLabelSpace}>
         {parentNode && (
           <div className="gtv-info-panel-mini-tree-parent">
-            <NodeChip related={parentNode} onSelectNode={onSelectNode} labelRef={parentLabelRef} />
+            <NodeChip
+              related={parentNode}
+              onSelectNode={onSelectNode}
+              labelRef={parentLabelRef}
+              renderNodeIcon={renderNodeIcon}
+            />
           </div>
         )}
         <div
           className={`gtv-info-panel-mini-tree-node${childNodes.length === 0 ? " gtv-info-panel-mini-tree-node--leaf" : ""}`}
         >
-          <CurrentNodeChip node={node} fill={fill} />
+          <CurrentNodeChip node={node} fill={fill} renderNodeIcon={renderNodeIcon} />
         </div>
         <div className="gtv-info-panel-mini-tree-children">
           <span className="gtv-info-panel-mini-tree-children-title">
@@ -170,7 +220,7 @@ export function GenreNodeFamily({ node, fill, parentNode, childNodes, onSelectNo
             <ul className="gtv-info-panel-children-list">
               {sortedChildNodes.map((child) => (
                 <li key={child.node.id}>
-                  <NodeChip related={child} onSelectNode={onSelectNode} />
+                  <NodeChip related={child} onSelectNode={onSelectNode} renderNodeIcon={renderNodeIcon} />
                 </li>
               ))}
             </ul>

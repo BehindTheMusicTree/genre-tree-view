@@ -193,7 +193,10 @@ pnpm workspace with two members:
   `ancestry-routing.ts` turns measured card boxes into SVG paths (pure, so it is unit-tested without a layout engine).
   Other content-only pieces for the host's panel live in `GenreNodePanelContent.tsx`:
   `useGenreNodeRelations(nodes, nodeId, resolver)` (node, parent, children, root-first ancestors, each
-  styled), `GenreNodeAncestors`, `GenreNodeFamily` (the mini tree) and `GenreNodeItemCount`, built on
+  styled), `GenreNodeAncestors`, `GenreNodeFamily` (the mini tree: children sorted by `itemCount`,
+  `GenreTreeNode.isOverview` children last; its optional `renderNodeIcon` draws a host-supplied icon in
+  place of a chip's dot, at the dot's size with the node's fill as `color`, so a host can inject an
+  icon this package cannot import) and `GenreNodeItemCount`, built on
   the ui package's `PanelSection` and `FieldList`, which own the section frame and field rows: `styles.css` only styles the tree and its chips, never a generic section. `NodeToolbar` is exported for the actions row.
 - **Hover**: `GenreTreeProps.onNodeHover` fires when the pointer enters a node (and, in
   `GenreTreeOutline`, when a row's name receives focus) so a consumer can prefetch what it loads
@@ -267,7 +270,7 @@ continue measuring their fixed cards and labels; the outline has no fitting path
 - Helpers: `getGenreTreeColor`, `getTextColorOnFill`, `tintSurface`, `ROOT_TINT_RATIO`, `TEXT_COLOR`, `ACCENT_TEXT_COLOR`, `DEFAULT_FRAME_WIDTH`, `DEFAULT_FRAME_HEIGHT`,
   `groupNodesByRoot`, `isZoomableNode`, `useGenreNodeRelations`.
 - Types: `GenreTreeNode`, `GenreTreeProps`, `GenreTreePlayState`, `TreeOrientation`,
-  `GenreTreeAction`, `InfoPanelChild`, `GenreNodeRelations`, `GenreNodeStyle`, `GenreNodeStyleResolver`, `ObscuredInset`, `GenreNodeAncestorsProps`, `GenreNodeFamilyProps`, `GenreNodeItemCountProps`, `NodeToolbarProps`, `GenreTreeWheelProps`, `GenreTreeWheelRightProps`,
+  `GenreTreeAction`, `InfoPanelChild`, `GenreNodeRelations`, `GenreNodeStyle`, `GenreNodeStyleResolver`, `ObscuredInset`, `GenreNodeAncestorsProps`, `GenreNodeFamilyProps`, `GenreNodeIconRenderer`, `GenreNodeItemCountProps`, `NodeToolbarProps`, `GenreTreeWheelProps`, `GenreTreeWheelRightProps`,
   `GenreTreeWheelRadialProps`, `GenreTreeWheelRadialPopCoreProps`, `FocusChangeReason`, `GenreTreeOutlineProps`, `GenreTreeRootGroup`,
   `WheelZoomMode`, `ZoomControlsVisibility`.
 

@@ -510,6 +510,16 @@ nav.gtv-wheel-breadcrumb {
   box-sizing: border-box;
 }
 
+.gtv-info-panel-mini-icon {
+  flex: none;
+  display: inline-flex;
+}
+
+.gtv-info-panel-mini-icon > * {
+  width: 100%;
+  height: 100%;
+}
+
 .gtv-info-panel-mini-tree-parent .gtv-info-panel-mini-label {
   position: absolute;
   bottom: 100%;
