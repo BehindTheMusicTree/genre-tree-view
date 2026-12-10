@@ -9,8 +9,12 @@ import { GenreNodeStyle, GenreNodeStyleResolver, GenreTreeNode } from "./types";
 const MINI_NODE_DIAMETER = 32;
 const MINI_NODE_FONT_SIZE = 14;
 
-/** Draws a node's icon in place of its dot in the Family mini tree; `null` keeps the dot. */
+/** Draws a node's icon in place of its dot in the Family mini tree. `null`, `undefined`, a boolean or
+ * `""` keeps the dot, so `node.isOverview && <Icon />` works. */
 export type GenreNodeIconRenderer = (node: GenreTreeNode) => ReactNode;
+
+// React renders nothing for these, so they would leave an empty box instead of the dot.
+const hasIcon = (icon: ReactNode) => icon != null && typeof icon !== "boolean" && icon !== "";
 
 const byOverviewThenCount = (a: InfoPanelChild, b: InfoPanelChild) =>
   Number(!!a.node.isOverview) - Number(!!b.node.isOverview) || b.node.itemCount - a.node.itemCount;
@@ -62,7 +66,7 @@ function miniNodeContent(
 ) {
   return (
     <>
-      {icon != null ? (
+      {hasIcon(icon) ? (
         <span
           className="gtv-info-panel-mini-icon"
           style={{ color: background, width: MINI_NODE_DIAMETER, height: MINI_NODE_DIAMETER }}
@@ -153,7 +157,8 @@ export interface GenreNodeFamilyProps extends GenreNodeStyle {
   /** Fired with the id of the parent or child chip that was clicked. */
   onSelectNode: (nodeId: string) => void;
   /** Draws a chip's icon (parent, node or child) in place of its dot, at the dot's size, with the
-   * node's fill as `color`. Return `null` to keep the dot. */
+   * node's fill as CSS `color` (for `currentColor` icons). See `GenreNodeIconRenderer` for the values
+   * that keep the dot. The selected node's thicker ring belongs to the dot: an icon draws none. */
   renderNodeIcon?: GenreNodeIconRenderer;
 }
 

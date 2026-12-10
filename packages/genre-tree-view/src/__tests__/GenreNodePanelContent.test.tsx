@@ -185,6 +185,25 @@ describe("content pieces", () => {
       }
     });
 
+    it("keeps the dot when the renderer returns a value React draws nothing for", () => {
+      for (const empty of [false, true, "", undefined]) {
+        const { container, unmount } = render(
+          <GenreNodeFamily
+            node={{ id: "self", parentId: null, name: "self", itemCount: 1 }}
+            fill="#000"
+            textColor="#fff"
+            parentNode={null}
+            childNodes={children}
+            onSelectNode={() => {}}
+            renderNodeIcon={() => empty}
+          />,
+        );
+        expect(container.querySelectorAll(".gtv-info-panel-mini-icon")).toHaveLength(0);
+        expect(container.querySelectorAll(".gtv-info-panel-mini-dot")).toHaveLength(5);
+        unmount();
+      }
+    });
+
     it("keeps every dot without a renderer, still listing overview children last", () => {
       const container = renderFamily();
       expect(container.querySelectorAll(".gtv-info-panel-mini-icon")).toHaveLength(0);
