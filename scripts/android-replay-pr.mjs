@@ -3,7 +3,7 @@
 //   pnpm android:pr <PR> [--only <check>] [--no-publish] [--confirm <head SHA>]   replay a PR head for each check and publish the sanitized results
 //   pnpm android:pr --qualify [--only <check>]   check that the connected phone reproduces each check's baseline
 //   pnpm android:pr --check-device        exit 0 when a phone validated for every check is connected, 1 with the reason otherwise
-// Checks: ${Object.keys(CHECKS).join(", ")} (#475, #516).
+// Checks: missing-tiles, pinch-jank (#475, #516).
 //
 // Runs from a clean checkout of origin/main, so the test, the evidence validation and the publication are the
 // trusted versions; only the playground under test is built from the candidate, in a temporary detached worktree
