@@ -110,6 +110,7 @@ export async function withPhoneTab(capture: TouchCapture, check: PhysicalCheck, 
           const phase = <T,>(name: string, fn: () => Promise<T>, timeoutMs: number) => timer.run(name, fn, { timeoutMs });
           await run({ serial, fingerprint, model, browser, page, cdp, state: () => wheelState(viewport), phase, remainingMs: timer.remainingMs });
         } finally {
+          timer.freeze();
           await closeBounded("page close", () => page.close());
         }
       } finally {

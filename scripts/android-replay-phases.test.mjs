@@ -80,3 +80,13 @@ test("the summary reports elapsed time and the time spent outside phases", async
     ],
   });
 });
+
+test("freezing the timer keeps cleanup time out of the summary", async () => {
+  const clock = manualClock();
+  const timer = createPhaseTimer({ now: clock.now, budgetMs: 1000 });
+  await timer.run("trace", async () => clock.advance(40), { timeoutMs: 500 });
+  timer.freeze();
+  clock.advance(500); // cleanup
+  assert.equal(timer.summary().elapsedMs, 40);
+  assert.equal(timer.summary().untimedMs, 0);
+});
