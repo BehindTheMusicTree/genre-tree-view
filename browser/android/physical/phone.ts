@@ -43,9 +43,11 @@ export interface Phone {
   remainingMs: () => number;
 }
 
-// Reserved from the test budget for the bounded closes of the tab and the browser (CLEANUP_STEP_MS each).
-const CLEANUP_RESERVE_MS = 15_000;
+// Bounds the state read after the trace; the specs run it as a phase with this deadline.
+export const POST_TRACE_MS = 5_000;
+// Each bounded close takes at most CLEANUP_STEP_MS; the reserve covers both closes, the post-trace read and the tunnels release.
 const CLEANUP_STEP_MS = 5_000;
+const CLEANUP_RESERVE_MS = 2 * CLEANUP_STEP_MS + POST_TRACE_MS + 5_000;
 const NAVIGATION_MS = 10_000;
 const CDP_MS = 10_000;
 const TAB_MS = 10_000;

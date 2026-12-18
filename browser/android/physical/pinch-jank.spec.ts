@@ -1,7 +1,7 @@
 import { writeFileSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
 import { expect, test } from "@playwright/test";
-import { replay, traceStream, withPhoneTab, type StreamedTraceEvent } from "./phone";
+import { POST_TRACE_MS, replay, traceStream, withPhoneTab, type StreamedTraceEvent } from "./phone";
 import { pinchJank } from "./recorded-pinch-jank";
 
 // Phone pinch jank (#465, #516): before #468, each settle re-created the stage layer, so every following pinch
@@ -99,7 +99,7 @@ test("recorded Android pinches keep their frames and commits", async () => {
         await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0))));
       },
     ), remainingMs());
-    const after = await phase("after", () => state(), 5_000);
+    const after = await phase("after", () => state(), POST_TRACE_MS);
     const metrics = jankMetrics(events);
     const expectedGestures = pinchJank.events.filter(([, type]) => type === "touchEnd").length;
     // Sanitized evidence for `pnpm android:pr` (scripts/android-replay-evidence.mjs): no serial or fingerprint.

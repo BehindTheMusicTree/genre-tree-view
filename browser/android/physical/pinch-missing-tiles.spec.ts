@@ -1,7 +1,7 @@
 import { writeFileSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
 import { expect, test } from "@playwright/test";
-import { replay, withPhoneTab } from "./phone";
+import { POST_TRACE_MS, replay, withPhoneTab } from "./phone";
 import { pinch } from "./recorded-pinch";
 
 interface TraceEvent {
@@ -45,7 +45,7 @@ test("a recorded Android zoom-out paints without missing tiles", async () => {
       }
       return (await complete).dataLossOccurred;
     }, remainingMs());
-    const after = await phase("after", () => state(), 5_000);
+    const after = await phase("after", () => state(), POST_TRACE_MS);
     const start = events.find((event) => event.name === "replay:start");
     const end = events.find((event) => event.name === "replay:end");
     if (!start || !end || start.pid !== end.pid || start.ts >= end.ts) throw new Error("Missing or inconsistent renderer trace markers");
