@@ -14,6 +14,7 @@ import {
 import { version as genreTreeViewVersion } from "@behindthemusictree/genre-tree-view/package.json";
 import { MusicNoteIcon, VisibilityIcon } from "./icons";
 import realGenreTreeFixture from "./fixtures/genre-tree.json";
+import { buildMuseDemoNodes, demoItemCount, withSubtreeTotals } from "./muse-demo";
 
 type SizeMetric = "songs" | "views";
 
@@ -73,29 +74,6 @@ function withDemoMuted(nodes: GenreTreeNode[]): GenreTreeNode[] {
     for (const char of n.id) hash = (hash * 17 + char.charCodeAt(0)) % 9973;
     return hash % 2 === 0 ? { ...n, muted: true } : n;
   });
-}
-
-const MIN_DEMO_ITEM_COUNT = 50;
-const MAX_DEMO_ITEM_COUNT = 10000;
-
-/** Deterministic pseudo-realistic track count for demo nodes, spread across
- * [MIN_DEMO_ITEM_COUNT, MAX_DEMO_ITEM_COUNT] via a large prime multiplier so nearby seeds
- * don't cluster together. */
-function demoItemCount(seed: number): number {
-  return MIN_DEMO_ITEM_COUNT + ((seed * 9973) % (MAX_DEMO_ITEM_COUNT - MIN_DEMO_ITEM_COUNT + 1));
-}
-
-/** Turns nodes carrying only their own counts into the subtree totals `GenreTreeNode.itemCount`
- * requires: each node's count plus all its descendants'. */
-function withSubtreeTotals(ownCountNodes: GenreTreeNode[]): GenreTreeNode[] {
-  const totalById = new Map(ownCountNodes.map((n) => [n.id, n.itemCount]));
-  const parentById = new Map(ownCountNodes.map((n) => [n.id, n.parentId]));
-  for (const node of ownCountNodes) {
-    for (let id = parentById.get(node.id); id; id = parentById.get(id)) {
-      totalById.set(id, totalById.get(id)! + node.itemCount);
-    }
-  }
-  return ownCountNodes.map((n) => ({ ...n, itemCount: totalById.get(n.id)! }));
 }
 
 const initialOwnCountNodes: GenreTreeNode[] = [
@@ -503,42 +481,13 @@ const largeWheelNodes: GenreTreeNode[] = withSubtreeTotals([
   { id: "pop-radio-top40-trending", parentId: "pop-radio-top40-tiktok", name: "Trending Now", itemCount: 60 },
 ]);
 
-// The pop/core wheel demo (only) shows the real Gold-exported canonical genre tree, refreshed by
-// music-tree-pipelines' sync_to_genre_tree_view (see infrastructure repo). GenreTreeWheelRadialPopCore
+// The pop/core wheel demo (only) shows the canonical genre tree, refreshed by
+// music-tree-pipelines' sync_to_genre_tree_view (see infrastructure repo). Every row carries a
+// genreId, which the Muse demo keys on. GenreTreeWheelRadialPopCore
 // itself throws if the fixture lacks a root literally named "Mainstream Pop" (its pivot node) -
 // that's the correct behavior here too: a fixture missing it means the sync/export pipeline is
 // broken, and masking that with fallback demo data would hide the failure instead of surfacing it.
 const popCoreWheelNodes = realGenreTreeFixture as GenreTreeNode[];
-
-// The canonical fixture has genre counts, not artist-to-genre assignments. This small curated
-// Muse-associated subset gives the playground a deterministic filter toggle for checking that
-// both the metric domain and maximum node size respond when the visible node count changes.
-const MUSE_DEMO_GENRE_IDS = ["alternative-rock", "progressive-rock", "space-rock", "art-rock", "hard-rock"];
-
-function buildMuseDemoNodes(nodes: GenreTreeNode[]): GenreTreeNode[] {
-  const byId = new Map(nodes.map((node) => [node.id, node]));
-  const retainedIds = new Set<string>();
-  const centerNode = nodes.find((node) => node.name === "Mainstream Pop");
-  if (centerNode) retainedIds.add(centerNode.id);
-
-  for (const genreId of MUSE_DEMO_GENRE_IDS) {
-    let node = byId.get(genreId);
-    while (node) {
-      retainedIds.add(node.id);
-      node = node.parentId ? byId.get(node.parentId) : undefined;
-    }
-  }
-
-  // Mirrors artist selection in the app: nothing is pruned, genres outside the footprint are
-  // muted and carry no artist count (so they size at the minimum).
-  const marked = nodes.map((node) => {
-    if (!retainedIds.has(node.id)) return { ...node, muted: true, itemCount: 0 };
-    let hash = 0;
-    for (const char of node.id) hash = (hash * 31 + char.charCodeAt(0)) % 9973;
-    return { ...node, itemCount: demoItemCount(hash) };
-  });
-  return withSubtreeTotals(marked);
-}
 
 let nextId = 1;
 
