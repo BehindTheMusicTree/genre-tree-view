@@ -59,12 +59,15 @@ function readOwner(statePath) {
   } catch {
     throw unreadable();
   }
-  if (!Number.isInteger(owner?.pid) || !Array.isArray(owner.tunnels)) throw unreadable();
+  const known = (t) => TUNNELS.some((k) => k.kind === t?.kind && k.local === t.local && k.remote === t.remote);
+  if (!Number.isInteger(owner?.pid) || !Array.isArray(owner.tunnels) || !owner.tunnels.every(known)) throw unreadable();
   return owner;
 }
 
-// Creates the record only if none exists (link fails with EEXIST otherwise), reclaiming a dead owner's tunnels first.
+// Creates the record only if none exists (link fails with EEXIST otherwise). A dead owner's record is taken over by
+// renaming it away, so of two runs reclaiming it only one can proceed; its tunnels are unwound only then.
 function claim(adb, statePath, pid, isAlive) {
+  const stale = `${statePath}.${pid}.stale`;
   for (let attempt = 0; attempt < 2; attempt++) {
     const tmp = `${statePath}.${pid}.claim`;
     writeFileSync(tmp, JSON.stringify({ pid, tunnels: [] }));
@@ -79,9 +82,27 @@ function claim(adb, statePath, pid, isAlive) {
     const owner = readOwner(statePath);
     // A record of this process is a failed release of an earlier replay in the same worker: nothing else is using it.
     if (owner.pid !== pid && isAlive(owner.pid)) throw new Error(`another replay (pid ${owner.pid}) holds the phone tunnels; wait for it to finish`);
-    const errors = unwind(adb, owner.tunnels);
-    if (errors.length) throw new AggregateError(errors, `could not reclaim the tunnels of replay pid ${owner.pid}; record kept in ${statePath}`);
-    rmSync(statePath, { force: true });
+    try {
+      renameSync(statePath, stale);
+    } catch (error) {
+      if (error.code === "ENOENT") continue;
+      throw error;
+    }
+    const restore = () => {
+      linkSync(stale, statePath);
+      rmSync(stale, { force: true });
+    };
+    const taken = readOwner(stale);
+    if (taken.pid !== owner.pid) {
+      restore();
+      throw new Error(`replay record ${statePath} changed while being reclaimed; rerun`);
+    }
+    const errors = unwind(adb, taken.tunnels);
+    if (errors.length) {
+      restore();
+      throw new AggregateError(errors, `could not reclaim the tunnels of replay pid ${owner.pid}; record kept in ${statePath}`);
+    }
+    rmSync(stale, { force: true });
   }
   throw new Error(`could not claim the replay record ${statePath}; another replay may be starting`);
 }
@@ -97,7 +118,8 @@ export function acquireTunnels({ adb, statePath, pid = process.pid, isAlive = al
       if (listed(adb, tunnel)) {
         throw new Error(`${tunnel.kind} ${tunnel.local} is already mapped on the phone and was not opened by a replay; remove it manually if stale`);
       }
-      // Noted before the add so a crash in between still leaves the mapping on record.
+      // Noted before the add so a crash in between still leaves the mapping on record. A crash there can also leave a
+      // reclaim unable to tell a mapping another session made in that window; reclaim is not a guarantee against that.
       pending = tunnel;
       record();
       add(adb, tunnel);
