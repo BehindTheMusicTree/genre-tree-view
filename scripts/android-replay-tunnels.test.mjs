@@ -140,3 +140,12 @@ test("a record without its tunnels list is reported as unreadable", () => {
   assert.throws(() => acquireTunnels({ adb, statePath, pid: process.pid, isAlive: never }), /is unreadable/);
   rmSync(statePath, { force: true });
 });
+
+test("a record naming a tunnel outside the replay's set is refused, not unmapped", () => {
+  const { adb, forward } = fakeAdb();
+  forward.set("tcp:5555", "tcp:5555");
+  writeFileSync(statePath, JSON.stringify({ pid: deadPid, tunnels: [{ kind: "forward", local: "tcp:5555", remote: "tcp:5555" }] }));
+  assert.throws(() => acquireTunnels({ adb, statePath, pid: process.pid, isAlive: never }), /is unreadable/);
+  assert.equal(forward.get("tcp:5555"), "tcp:5555");
+  rmSync(statePath, { force: true });
+});

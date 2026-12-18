@@ -88,8 +88,14 @@ function claim(adb, statePath, pid, isAlive) {
       if (error.code === "ENOENT") continue;
       throw error;
     }
+    // A record that reappeared meanwhile belongs to another run: keep the taken one on disk and say where it is.
     const restore = () => {
-      linkSync(stale, statePath);
+      try {
+        linkSync(stale, statePath);
+      } catch (error) {
+        if (error.code === "EEXIST") throw new Error(`replay record ${statePath} was rewritten during reclaim; the reclaimed record is kept at ${stale}`);
+        throw error;
+      }
       rmSync(stale, { force: true });
     };
     const taken = readOwner(stale);
