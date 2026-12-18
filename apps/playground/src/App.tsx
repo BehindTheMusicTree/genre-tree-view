@@ -12,8 +12,8 @@ import {
 } from "@behindthemusictree/genre-tree-view";
 import { version as genreTreeViewVersion } from "@behindthemusictree/genre-tree-view/package.json";
 import { MusicNoteIcon, VisibilityIcon } from "./icons";
-import realGenreTreeFixture from "./fixtures/genre-tree.json";
-import { buildMuseDemoNodes, demoItemCount, withSubtreeTotals } from "./muse-demo";
+import type { PlaygroundFixture } from "./playground-fixture";
+import { buildMuseDemoNodes, demoItemCount, withSubtreeTotals, withWikidataGenreIds } from "./muse-demo";
 
 type SizeMetric = "songs" | "views";
 
@@ -480,14 +480,8 @@ const largeWheelNodes: GenreTreeNode[] = withSubtreeTotals([
   { id: "pop-radio-top40-trending", parentId: "pop-radio-top40-tiktok", name: "Trending Now", itemCount: 60 },
 ]);
 
-// The pop/core wheel demo (only) shows the canonical genre tree, refreshed by
-// music-tree-pipelines' sync_to_genre_tree_view (see infrastructure repo). Every row carries a
-// genreId, which the Muse demo keys on. GenreTreeWheelRadialPopCore
-// itself throws if the fixture lacks a root literally named "Mainstream Pop" (its pivot node) -
-// that's the correct behavior here too: a fixture missing it means the sync/export pipeline is
-// broken, and masking that with fallback demo data would hide the failure instead of surfacing it.
-const popCoreWheelNodes = realGenreTreeFixture as GenreTreeNode[];
-
+// The pop/core wheel's data comes from main.tsx (playground-fixture.ts). GenreTreeWheelRadialPopCore
+// itself throws if the fixture lacks a root literally named "Mainstream Pop" (its pivot node).
 let nextId = 1;
 
 const TABS = [
@@ -574,11 +568,11 @@ function createNodeCallbacks(
   };
 }
 
-export function App() {
+export function App({ fixture, initialPopCoreNodes }: { fixture: PlaygroundFixture; initialPopCoreNodes: GenreTreeNode[] }) {
   const [activeTab, setActiveTab] = useState<TabId>("wheel-radial-pop-core");
   const [nodes, setNodes] = useState<GenreTreeNode[]>(initialNodes);
   const [wheelNodes, setWheelNodes] = useState<GenreTreeNode[]>(largeWheelNodes);
-  const [popCoreNodes, setPopCoreNodes] = useState<GenreTreeNode[]>(popCoreWheelNodes);
+  const [popCoreNodes, setPopCoreNodes] = useState<GenreTreeNode[]>(initialPopCoreNodes);
   const [popCoreSelectedNodeId, setPopCoreSelectedNodeId] = useState<string | null>(
     () => new URLSearchParams(window.location.search).get("genre"),
   );
@@ -642,9 +636,11 @@ export function App() {
     [sizeMetric, mutedPlainRadialNodes],
   );
   const filteredPopCoreNodes = useMemo(() => {
-    const base = museFilterEnabled ? buildMuseDemoNodes(popCoreNodes) : popCoreNodes;
+    const base = museFilterEnabled
+      ? buildMuseDemoNodes(fixture === "control" ? withWikidataGenreIds(popCoreNodes) : popCoreNodes)
+      : popCoreNodes;
     return mutedDemo ? withDemoMuted(base) : base;
-  }, [museFilterEnabled, mutedDemo, popCoreNodes]);
+  }, [fixture, museFilterEnabled, mutedDemo, popCoreNodes]);
   const metricPopCoreNodes = useMemo(
     () => (sizeMetric === "views" ? withDemoViews(filteredPopCoreNodes) : filteredPopCoreNodes),
     [sizeMetric, filteredPopCoreNodes],
@@ -682,7 +678,7 @@ export function App() {
   };
 
   return (
-    <div style={{ padding: 24, fontFamily: "system-ui, sans-serif" }}>
+    <div style={{ padding: 24, fontFamily: "system-ui, sans-serif" }} data-pop-core-fixture={fixture} data-source-rows={initialPopCoreNodes.length}>
       <h1>genre-tree-view playground <small>v{genreTreeViewVersion}</small></h1>
 
       <p>

@@ -69,3 +69,13 @@ export function buildMuseDemoNodes(nodes: GenreIdRow[]): GenreIdRow[] {
   });
   return withSubtreeTotals(marked);
 }
+
+/** The control fixture has no genreId column; its wikidataId is the same identifier the Muse seeds
+ * use, so the demo keys on it there. Rows that already carry a genreId keep it. */
+export function withWikidataGenreIds(nodes: GenreTreeNode[]): GenreIdRow[] {
+  return nodes.map((node) => {
+    const row = node as GenreIdRow;
+    if (typeof row.genreId === "string" && row.genreId !== "") return row;
+    return typeof row.wikidataId === "string" && row.wikidataId !== "" ? { ...row, genreId: row.wikidataId } : row;
+  });
+}
