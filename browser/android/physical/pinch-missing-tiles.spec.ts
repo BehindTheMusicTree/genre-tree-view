@@ -45,7 +45,7 @@ test("a recorded Android zoom-out paints without missing tiles", async () => {
       }
       return (await complete).dataLossOccurred;
     }, remainingMs());
-    const after = await state();
+    const after = await phase("after", () => state(), 5_000);
     const start = events.find((event) => event.name === "replay:start");
     const end = events.find((event) => event.name === "replay:end");
     if (!start || !end || start.pid !== end.pid || start.ts >= end.ts) throw new Error("Missing or inconsistent renderer trace markers");

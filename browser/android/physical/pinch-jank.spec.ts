@@ -99,7 +99,7 @@ test("recorded Android pinches keep their frames and commits", async () => {
         await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0))));
       },
     ), remainingMs());
-    const after = await state();
+    const after = await phase("after", () => state(), 5_000);
     const metrics = jankMetrics(events);
     const expectedGestures = pinchJank.events.filter(([, type]) => type === "touchEnd").length;
     // Sanitized evidence for `pnpm android:pr` (scripts/android-replay-evidence.mjs): no serial or fingerprint.

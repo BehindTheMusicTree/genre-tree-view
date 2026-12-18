@@ -44,7 +44,7 @@ export interface Phone {
 }
 
 // Reserved from the test budget for the bounded closes of the tab and the browser (CLEANUP_STEP_MS each).
-const CLEANUP_RESERVE_MS = 10_000;
+const CLEANUP_RESERVE_MS = 15_000;
 const CLEANUP_STEP_MS = 5_000;
 const NAVIGATION_MS = 10_000;
 const CDP_MS = 10_000;
