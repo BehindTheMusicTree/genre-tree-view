@@ -10,6 +10,10 @@ export function createPhaseTimer({ now = () => performance.now(), budgetMs }) {
     async run(name, fn, { timeoutMs }) {
       const record = { name, ms: 0, status: "ok" };
       phases.push(record);
+      if (timeoutMs <= 0) {
+        record.status = "timeout";
+        throw new Error(`Android replay phase ${name} has no time budget left (${timeoutMs} ms)`);
+      }
       const begin = now();
       let timer;
       const deadline = new Promise((_, reject) => {

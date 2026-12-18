@@ -50,6 +50,14 @@ test("the caller's cleanup runs after a phase times out", async () => {
   assert.equal(closed, true);
 });
 
+test("a phase started with no budget left fails without running its work", async () => {
+  const timer = createPhaseTimer({ budgetMs: 1000 });
+  let ran = false;
+  await assert.rejects(timer.run("trace", async () => { ran = true; }, { timeoutMs: -300 }), /no time budget left \(-300 ms\)/);
+  assert.equal(ran, false);
+  assert.equal(timer.report()[0].status, "timeout");
+});
+
 test("remaining budget shrinks with the time spent in phases", async () => {
   const clock = manualClock();
   const timer = createPhaseTimer({ now: clock.now, budgetMs: 1000 });

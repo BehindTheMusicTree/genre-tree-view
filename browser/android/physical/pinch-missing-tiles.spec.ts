@@ -32,16 +32,19 @@ test("a recorded Android zoom-out paints without missing tiles", async () => {
       }
     });
     const complete = new Promise<{ dataLossOccurred: boolean }>((resolve) => cdp.once("Tracing.tracingComplete", resolve));
-    await cdp.send("Tracing.start", { categories: "-*,benchmark,blink.user_timing", transferMode: "ReportEvents" });
-    let elapsed: number;
-    try {
-      await page.evaluate(() => performance.mark("replay:start"));
-      elapsed = await phase("trace", () => replay(cdp, pinch, { x: before.left - pinch.wheel.left, y: before.top - pinch.wheel.top }), remainingMs());
-      await page.evaluate(() => performance.mark("replay:end"));
-    } finally {
-      await cdp.send("Tracing.end");
-    }
-    const { dataLossOccurred } = await complete;
+    let elapsed = 0;
+    // Every CDP call of the capture sits inside the phase: a stalled connection then fails by name, and cleanup never awaits it.
+    const dataLossOccurred = await phase("trace", async () => {
+      await cdp.send("Tracing.start", { categories: "-*,benchmark,blink.user_timing", transferMode: "ReportEvents" });
+      try {
+        await page.evaluate(() => performance.mark("replay:start"));
+        elapsed = await replay(cdp, pinch, { x: before.left - pinch.wheel.left, y: before.top - pinch.wheel.top });
+        await page.evaluate(() => performance.mark("replay:end"));
+      } finally {
+        await cdp.send("Tracing.end");
+      }
+      return (await complete).dataLossOccurred;
+    }, remainingMs());
     const after = await state();
     const start = events.find((event) => event.name === "replay:start");
     const end = events.find((event) => event.name === "replay:end");

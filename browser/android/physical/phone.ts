@@ -43,8 +43,9 @@ export interface Phone {
   remainingMs: () => number;
 }
 
-// Reserved from the test budget so the finally blocks can close the tab, the browser and the tunnels.
-const CLEANUP_RESERVE_MS = 5_000;
+// Reserved from the test budget for the bounded closes of the tab and the browser (CLEANUP_STEP_MS each).
+const CLEANUP_RESERVE_MS = 10_000;
+const CLEANUP_STEP_MS = 5_000;
 const NAVIGATION_MS = 10_000;
 const CDP_MS = 10_000;
 const TAB_MS = 10_000;
@@ -62,6 +63,11 @@ const wheelState = (viewport: Locator) => viewport.evaluate((el) => {
 export type PhysicalCheck = "missing-tiles" | "pinch-jank";
 
 // A fresh tab opened by Android reproduces the captured pinch; reusing the tab can swallow input.
+// A stalled CDP connection must not keep the browser and the tunnels open: each close is bounded and never throws.
+async function closeBounded(label: string, close: () => Promise<unknown>) {
+  await Promise.race([close().catch((error) => console.error(`${label} failed: ${error}`)), delay(CLEANUP_STEP_MS)]);
+}
+
 export async function withPhoneTab(capture: TouchCapture, check: PhysicalCheck, run: (phone: Phone) => Promise<void>) {
   const info = test.info();
   const timer = createPhaseTimer({ budgetMs: info.timeout - CLEANUP_RESERVE_MS });
@@ -97,10 +103,10 @@ export async function withPhoneTab(capture: TouchCapture, check: PhysicalCheck, 
           const phase = <T,>(name: string, fn: () => Promise<T>, timeoutMs: number) => timer.run(name, fn, { timeoutMs });
           await run({ serial, fingerprint, model, browser, page, cdp, state: () => wheelState(viewport), phase, remainingMs: timer.remainingMs });
         } finally {
-          await page.close();
+          await closeBounded("page close", () => page.close());
         }
       } finally {
-        await browser.close();
+        await closeBounded("browser close", () => browser.close());
       }
     } finally {
       tunnels.release();
