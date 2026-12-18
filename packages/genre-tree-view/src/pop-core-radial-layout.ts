@@ -509,8 +509,8 @@ export function getDotLabelGeometry(
   };
 }
 
-/** A root chip's label, drawn in the SVG (see renderRootLabels) so it shares the dot labels' look
- * and collision placement. `x`/`y` are the chip's center, `itemCount` its subtree total. */
+/** A root chip's label. renderRootLabels records it and its hit area; the screen-label overlay mounts its
+ * text, so it shares the dot labels' look and collision placement. `x`/`y` are the chip's center, `itemCount` its subtree total. */
 export interface RootLabelDatum {
   id: string;
   name: string;

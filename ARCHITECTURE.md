@@ -237,7 +237,8 @@ This keeps large inverse-scaled fonts out of the composited stage on Android (#4
 The overlay holds text only for visible labels: each owner records its label spec (see
 `radial-label.ts`) and the collision pass decides which labels get text. Collision-culled labels
 are not mounted, so a settle updates only visible text. Hovering a culled dot mounts its label at
-the placement the pass gave it, and leaving the dot unmounts it after 150 ms. This keeps the
+the placement the pass gave it. The dot and its revealed label share one hover target: moving from
+the dot onto the label keeps it mounted, and once the pointer leaves both, it unmounts after 150 ms. This keeps the
 overlay small during pinch settle (#471, #537).
 
 `WheelRadialCore` has no overlay, so its subtrees leave `deferLabels` unset and keep their label

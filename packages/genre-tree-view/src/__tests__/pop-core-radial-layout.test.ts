@@ -1217,6 +1217,53 @@ describe("mountRadialScreenLabels", () => {
     expect(labelOf()).toBeNull();
   });
 
+  it("keeps a revealed label while the pointer moves from its dot onto the label, and hides it after the grace period", () => {
+    const range = getItemCountRange(siblings);
+    const origin = createSvg();
+    renderPopSubtree(d3, origin, computePopRadialLayout(d3, buildPopHierarchy(d3, siblings), 0, 1000, 6), "#123456", null, [], noopCallbacks, range, { deferLabels: true });
+    const { overlay } = mount(origin, range, 1);
+    const hiddenId = [...labelPlacements(origin, range, 1)].find(([, label]) => label.hidden)![0];
+    const owner = origin.select<SVGGElement>(`#group-${hiddenId}`).node()!;
+    const group = overlay.querySelector<SVGGElement>(`g[data-gtv-node-id="${hiddenId}"]`)!;
+    const labelOf = () => group.querySelector("text");
+
+    owner.dispatchEvent(new MouseEvent("mouseenter"));
+    owner.dispatchEvent(new MouseEvent("mouseleave"));
+    vi.advanceTimersByTime(100);
+    group.dispatchEvent(new MouseEvent("mouseenter"));
+    vi.advanceTimersByTime(200);
+    expect(labelOf()).not.toBeNull();
+    expect(group.classList.contains("gtv-label-owner-hover")).toBe(true);
+
+    group.dispatchEvent(new MouseEvent("mouseleave"));
+    vi.advanceTimersByTime(149);
+    expect(labelOf()).not.toBeNull();
+    vi.advanceTimersByTime(1);
+    expect(labelOf()).toBeNull();
+  });
+
+  it("cancels a pending hide on cleanup and ignores events from the detached owner", () => {
+    const range = getItemCountRange(siblings);
+    const origin = createSvg();
+    renderPopSubtree(d3, origin, computePopRadialLayout(d3, buildPopHierarchy(d3, siblings), 0, 1000, 6), "#123456", null, [], noopCallbacks, range, { deferLabels: true });
+    const { overlay, cleanup } = mount(origin, range, 1);
+    const hiddenId = [...labelPlacements(origin, range, 1)].find(([, label]) => label.hidden)![0];
+    const owner = origin.select<SVGGElement>(`#group-${hiddenId}`).node()!;
+    const group = overlay.querySelector(`g[data-gtv-node-id="${hiddenId}"]`);
+    owner.dispatchEvent(new MouseEvent("mouseenter"));
+    owner.dispatchEvent(new MouseEvent("mouseleave"));
+    const pending = vi.getTimerCount();
+
+    cleanup();
+    expect(vi.getTimerCount()).toBe(pending - 1);
+    owner.dispatchEvent(new MouseEvent("mouseenter"));
+    owner.dispatchEvent(new MouseEvent("mouseleave"));
+    expect(vi.getTimerCount()).toBe(pending - 1);
+    vi.advanceTimersByTime(150);
+    expect(overlay.childElementCount).toBe(0);
+    expect(group!.isConnected).toBe(false);
+  });
+
   it("forwards click and dblclick on a revealed root label to the handlers on its owner", () => {
     const range = getItemCountRange(siblings);
     const origin = createSvg();

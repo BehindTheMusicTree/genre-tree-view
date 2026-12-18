@@ -56,19 +56,10 @@ export function mountRadialScreenLabels(
     }
     if (isRoot) return;
 
-    // The label is no longer inside the owner, so keep it revealed briefly to let the pointer reach it.
-    owner.on("mouseenter.label", () => {
-      window.clearTimeout(label.hideTimer);
-      label.hovered = true;
-      d3.select(label.group).classed("gtv-label-owner-hover", true);
-      syncLabel(label);
-    }).on("mouseleave.label", () => {
-      label.hideTimer = window.setTimeout(() => {
-        label.hovered = false;
-        d3.select(label.group).classed("gtv-label-owner-hover", false);
-        syncLabel(label);
-      }, 150);
-    });
+    // The label is no longer inside the owner, so the pointer can cross from the dot to its text. Both
+    // targets share one grace period: entering either cancels the pending hide, leaving either schedules it.
+    owner.on("mouseenter.label", () => revealLabel(label)).on("mouseleave.label", () => scheduleHide(label));
+    d3.select(label.group).on("mouseenter.label", () => revealLabel(label)).on("mouseleave.label", () => scheduleHide(label));
   });
 
   let base: PanZoomView | undefined;
@@ -97,6 +88,24 @@ export function mountRadialScreenLabels(
       .classed("gtv-node-label--hidden", placement.hidden);
   };
 
+  const revealLabel = (label: OverlayLabel) => {
+    window.clearTimeout(label.hideTimer);
+    label.hideTimer = undefined;
+    label.hovered = true;
+    d3.select(label.group).classed("gtv-label-owner-hover", true);
+    syncLabel(label);
+  };
+
+  const scheduleHide = (label: OverlayLabel) => {
+    window.clearTimeout(label.hideTimer);
+    label.hideTimer = window.setTimeout(() => {
+      label.hideTimer = undefined;
+      label.hovered = false;
+      d3.select(label.group).classed("gtv-label-owner-hover", false);
+      syncLabel(label);
+    }, 150);
+  };
+
   const unsubscribe = subscribeView((view, settled) => {
     const viewport = svg.parentElement!;
     if (!base || (settled && (view.k !== base.k || viewport.clientWidth !== width || viewport.clientHeight !== height))) {
@@ -121,6 +130,11 @@ export function mountRadialScreenLabels(
   return () => {
     unsubscribe();
     animation?.cancel();
+    // A pending hide must not fire on a detached overlay, and a stale owner must not schedule one again.
+    for (const [owner, label] of labels) {
+      window.clearTimeout(label.hideTimer);
+      d3.select(owner).on("mouseenter.label", null).on("mouseleave.label", null);
+    }
     svg.replaceChildren();
   };
 }
