@@ -243,8 +243,8 @@ the viewport grown by 256 CSS px (`OVERSCAN_PX`) on each side, mapped into wheel
 outside it hold no text element, so a pan only mounts or unmounts the labels crossing that edge.
 Pure pans reuse the mounted window and do not rerun the collision pass. The window is replaced when
 the viewport comes within 128 CSS px of its edge (`REFRESH_GUARD_PX`), when the projected window
-exceeds twice the viewport, and after a zoom or resize, which also reruns collisions. While the
-viewport is unmeasured (width or height 0), every visible label stays mounted. Hovering a culled dot
+exceeds twice the viewport grown by the overscan, and after a zoom or resize, which also reruns
+collisions. While the viewport is unmeasured (width or height 0), every visible label stays mounted. Hovering a culled dot
 mounts its label at the placement the pass gave it, even outside the window. The dot and its revealed
 label share one hover target: moving from the dot onto the label keeps it mounted, and once the pointer
 leaves both, it unmounts after 150 ms. This keeps the overlay small during pinch settle (#471, #537).
