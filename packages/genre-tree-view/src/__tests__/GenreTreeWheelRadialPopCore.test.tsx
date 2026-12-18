@@ -828,12 +828,13 @@ describe("GenreTreeWheelRadialPopCore", () => {
       return match ? Number(match[1]) : NaN;
     };
 
+    const popGroup = container.querySelector(".gtv-wheel-pop-layer > g");
     const rectSpy = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (
       this: Element,
     ) {
       if (this === wheelContainer) return makeRect(0, 0, 800, 600);
       if (this === circle) return makeRect(300, 200, 200, 200);
-      if (this.matches(".gtv-node-dot, .gtv-link")) return makeRect(0, 0, 2000, 2000);
+      if (this === popGroup) return makeRect(0, 0, 2000, 2000);
       return makeRect(0, 0, 0, 0);
     });
 
@@ -845,6 +846,50 @@ describe("GenreTreeWheelRadialPopCore", () => {
     expect(getScale()).toBeLessThan(0.5);
 
     rectSpy.mockRestore();
+  });
+
+  it("reads a bounded number of rects across rerenders and zooms, whatever the node count", () => {
+    // The fit measures the wheel circle and the pop group, not every node: rect reads must not grow with the tree.
+    const bulk = Array.from({ length: 50 }, (_, i) => ({ id: `bulk-${i}`, parentId: "pop", name: `Bulk ${i}`, itemCount: 1 }));
+    const countReads = (nodes: GenreTreeNode[]) => {
+      const { container, rerender, unmount } = render(<GenreTreeWheelRadialPopCore nodes={nodes} />);
+      const viewport = container.querySelector(".gtv-wheel-container") as HTMLElement;
+      // fitToFrame bails before reading any element when the viewport has no size, so give it one.
+      const spy = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+        return this === viewport ? makeRect(0, 0, 800, 600) : makeRect(0, 0, 0, 0);
+      });
+      rerender(<GenreTreeWheelRadialPopCore nodes={nodes} />);
+      rerender(<GenreTreeWheelRadialPopCore nodes={nodes} />);
+      fireEvent.wheel(viewport, { ctrlKey: true, deltaY: -100, clientX: 50, clientY: 50 });
+      const reads = spy.mock.calls.length;
+      spy.mockRestore();
+      unmount();
+      return reads;
+    };
+
+    const small = countReads(NODES_WITH_POP);
+    const large = countReads([...NODES_WITH_POP, ...bulk]);
+    expect(large).toBe(small);
+    expect(small).toBeLessThan(40);
+  });
+
+  it("refits and measures the rebuilt content group when the nodes change, but not on an unchanged rerender", () => {
+    const { container, rerender } = render(<GenreTreeWheelRadialPopCore nodes={NODES_WITH_POP} />);
+    const viewport = container.querySelector(".gtv-wheel-container") as HTMLElement;
+    const read = new Set<Element>();
+    const spy = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      read.add(this);
+      return this === viewport ? makeRect(0, 0, 800, 600) : makeRect(0, 0, 0, 0);
+    });
+
+    rerender(<GenreTreeWheelRadialPopCore nodes={NODES_WITH_POP} />);
+    expect(spy.mock.calls.length).toBe(0);
+
+    const extra = { id: "pop-extra", parentId: "pop", name: "Extra", itemCount: 1 };
+    rerender(<GenreTreeWheelRadialPopCore nodes={[...NODES_WITH_POP, extra]} />);
+    expect(spy.mock.calls.length).toBeGreaterThan(0);
+    expect(read.has(container.querySelector(".gtv-wheel-pop-layer > g")!)).toBe(true);
+    spy.mockRestore();
   });
 
   describe("region label", () => {
@@ -1060,6 +1105,78 @@ describe("GenreTreeWheelRadialPopCore", () => {
       rectSpy.mockRestore();
     });
 
+  });
+
+  describe("bottomRootId", () => {
+    const normalized = (deg: number) => ((deg % 360) + 360) % 360;
+    const chipAngleOf = (container: HTMLElement, name: string) =>
+      normalized(
+        parseFloat(
+          (chipFor(container, name).closest(".gtv-wheel-slot") as HTMLElement).style.getPropertyValue("--gtv-chip-angle"),
+        ),
+      );
+    const ANGLES = (container: HTMLElement) => ["Rock", "Electronic", "Jazz"].map((name) => chipAngleOf(container, name));
+
+    it("centers the anchored root at the bottom (180deg) on mount", () => {
+      const { container } = render(<GenreTreeWheelRadialPopCore nodes={NODES_WITH_POP} bottomRootId="root-b" />);
+      expect(chipAngleOf(container, "Electronic")).toBeCloseTo(180, 3);
+    });
+
+    it("keeps the ring order when anchoring a root", () => {
+      const plain = render(<GenreTreeWheelRadialPopCore nodes={NODES_WITH_POP} />).container;
+      const plainAngles = ANGLES(plain);
+      cleanup();
+      const anchored = render(<GenreTreeWheelRadialPopCore nodes={NODES_WITH_POP} bottomRootId="root-b" />).container;
+      const shift = normalized(180 - plainAngles[1]);
+      ANGLES(anchored).forEach((angle, i) => expect(angle).toBeCloseTo(normalized(plainAngles[i] + shift), 3));
+    });
+
+    it.each([
+      ["with wheel rotation", true],
+      ["without wheel rotation", false],
+    ])("fires onRootSelect on click and keeps the anchored ring still %s", (_label, allowWheelRotation) => {
+      const onRootSelect = vi.fn();
+      const { container } = render(
+        <GenreTreeWheelRadialPopCore
+          nodes={NODES_WITH_POP}
+          onRootSelect={onRootSelect}
+          allowWheelRotation={allowWheelRotation}
+          bottomRootId="root-b"
+        />,
+      );
+      const initial = ANGLES(container);
+
+      fireEvent.click(chipFor(container, "Jazz"));
+
+      expect(onRootSelect).toHaveBeenLastCalledWith("root-c");
+      expect(ANGLES(container)).toEqual(initial);
+      expect(chipAngleOf(container, "Electronic")).toBeCloseTo(180, 3);
+    });
+
+    it("stays centered at the bottom when the weights change", () => {
+      const { container, rerender } = render(<GenreTreeWheelRadialPopCore nodes={NODES_WITH_POP} bottomRootId="root-b" />);
+      const grown = NODES_WITH_POP.map((node) => (node.id === "root-a" ? { ...node, itemCount: 50 } : node));
+      rerender(<GenreTreeWheelRadialPopCore nodes={grown} bottomRootId="root-b" />);
+      expect(chipAngleOf(container, "Electronic")).toBeCloseTo(180, 3);
+    });
+
+    it("keeps the anchored root's chip on its sector bisector, off the scene boundary", () => {
+      const nodes: GenreTreeNode[] = [
+        ...NODES_WITH_POP,
+        { id: "a-ug", parentId: "a-core", name: "Underground", itemCount: 1, scene: "underground" },
+      ];
+      const { container } = render(<GenreTreeWheelRadialPopCore nodes={nodes} bottomRootId="root-a" />);
+      expect(chipAngleOf(container, "Rock")).toBeCloseTo(180, 3);
+    });
+
+    it.each([
+      ["absent", undefined],
+      ["unknown", "missing"],
+      ["not a ring root", "a-core"],
+    ])("keeps the default landing when the id is %s", (_label, bottomRootId) => {
+      const { container } = render(<GenreTreeWheelRadialPopCore nodes={NODES_WITH_POP} bottomRootId={bottomRootId} />);
+      expect(chipAngleOf(container, "Rock")).toBeCloseTo(90, 3);
+    });
   });
 
   describe("focus", () => {

@@ -3,6 +3,45 @@
 All notable changes to `@behindthemusictree/genre-tree-view` are documented here.
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [13.2.0](https://github.com/BehindTheMusicTree/genre-tree-view/compare/v13.1.0...v13.2.0) (2026-12-18)
+
+
+### Features
+
+* **pop-core:** anchor a root subtree at the bottom of the wheel ([#550](https://github.com/BehindTheMusicTree/genre-tree-view/issues/550)) ([34b558b](https://github.com/BehindTheMusicTree/genre-tree-view/commit/34b558bf97ed66b41ea3bca0017ef3fee36e23cd))
+
+## [13.1.0](https://github.com/BehindTheMusicTree/genre-tree-view/compare/v13.0.2...v13.1.0) (2026-12-18)
+
+
+### Features
+
+* **types:** add genreId shared by occurrences of a genre ([#546](https://github.com/BehindTheMusicTree/genre-tree-view/issues/546)) ([6aacb08](https://github.com/BehindTheMusicTree/genre-tree-view/commit/6aacb0827d946c7c1184c8986ef26baa00df682b))
+
+## [13.0.2](https://github.com/BehindTheMusicTree/genre-tree-view/compare/v13.0.1...v13.0.2) (2026-12-18)
+
+
+### Bug Fixes
+
+* **pop-core:** mount only visible radial labels ([#543](https://github.com/BehindTheMusicTree/genre-tree-view/issues/543)) ([e873ccc](https://github.com/BehindTheMusicTree/genre-tree-view/commit/e873cccc06f99ee87f3ff4361ef129978ec996a6))
+
+## [13.0.1](https://github.com/BehindTheMusicTree/genre-tree-view/compare/v13.0.0...v13.0.1) (2026-12-18)
+
+
+### Bug Fixes
+
+* **pop-core:** fit the wheel from its content group ([#539](https://github.com/BehindTheMusicTree/genre-tree-view/issues/539)) ([6806d62](https://github.com/BehindTheMusicTree/genre-tree-view/commit/6806d623a16083283056ef4b33213152576a1646))
+
+## [13.0.0](https://github.com/BehindTheMusicTree/genre-tree-view/compare/v12.1.0...v13.0.0) (2026-12-18)
+
+
+### ⚠ BREAKING CHANGES
+
+* remove the outline, wheel and stacked genre tree views ([#531](https://github.com/BehindTheMusicTree/genre-tree-view/issues/531))
+
+### Features
+
+* remove the outline, wheel and stacked genre tree views ([#531](https://github.com/BehindTheMusicTree/genre-tree-view/issues/531)) ([02d141a](https://github.com/BehindTheMusicTree/genre-tree-view/commit/02d141a82affb14ba175ac7be61ba0dad569b829))
+
 ## [12.1.0](https://github.com/BehindTheMusicTree/genre-tree-view/compare/v12.0.1...v12.1.0) (2026-12-16)
 
 

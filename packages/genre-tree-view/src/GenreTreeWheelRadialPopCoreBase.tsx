@@ -49,7 +49,6 @@ import { FloatingControls } from "./FloatingControls";
 import { useExposeNodeStyleResolver } from "./use-expose-node-style";
 import { mountRadialScreenLabels } from "./radial-screen-labels";
 import { usePanZoom, type PanZoomView } from "./use-pan-zoom";
-import { queryTreeContentElements } from "./zoom-pan";
 import { useNodeInfoPanel } from "./use-node-info-panel";
 import { isZoomableNode, resolvePopCoreFrame } from "./pop-core-frame";
 import { GenreTreeNode, GenreTreeProps } from "./types";
@@ -111,11 +110,17 @@ export type WheelRadialPopCoreProps = Omit<GenreTreeProps, "nodes" | "rootColor"
   /** When false, clicking a chip still fires `onRootSelect`, but the ring stays at its current
    * rotation instead of bringing the clicked root to the landing angle. Defaults to true. */
   allowWheelRotation?: boolean;
+  /** Id of a ring root whose sector stays centered at the bottom (180deg): clicking its chip still
+   * fires `onRootSelect`, but the ring does not rotate, and its chip stays on its sector's bisector.
+   * Ignored when it isn't one of the ring's roots. */
+  bottomRootId?: string;
 } & PopCoreFocusProps;
 
 // The wheel always lands the just-clicked root on the right (matches WheelRadialCore's own
 // landingAngle=90 convention) — see computeRadialLayout's doc comment for why.
 const LANDING_ANGLE = 90;
+// Bottom of the ring (6 h), where a `bottomRootId` root is anchored.
+const BOTTOM_ANGLE = 180;
 
 // Clearance (px) between neighbouring ring root chips along the ring.
 const CHIP_GAP = 16;
@@ -180,6 +185,7 @@ export function WheelRadialPopCoreCore({
   floatingControlsLeading,
   busy,
   allowWheelRotation = true,
+  bottomRootId,
   selectedNodeId,
   focusNodeId: requestedFocusNodeId = null,
   onFocusChange,
@@ -367,6 +373,8 @@ export function WheelRadialPopCoreCore({
   const { zoomScale } = panZoom;
   const screenLabelsRef = useRef<SVGSVGElement>(null);
   const wheelCircleRef = useRef<HTMLDivElement>(null);
+  // The pop/core content group rebuilt by the render effect; fit measures it as one box instead of every node.
+  const originGroupRef = useRef<SVGGElement | null>(null);
   const centerChipRef = useRef<HTMLButtonElement>(null);
   const regionLabelRef = useRef<HTMLDivElement>(null);
   // Stage-space (pre pan/zoom) position and font size of the current root's name, so it pans and
@@ -392,6 +400,8 @@ export function WheelRadialPopCoreCore({
     groups.findIndex((group) => group.root.id === effectiveRotationTopRootId),
     0,
   );
+
+  const bottomIndex = bottomRootId === undefined ? -1 : groups.findIndex((group) => group.root.id === bottomRootId);
 
   const rootItemCountById = useMemo(
     () => new Map(groups.map((group) => [group.root.id, group.root.itemCount])),
@@ -565,8 +575,11 @@ export function WheelRadialPopCoreCore({
   );
 
   const layout = useMemo(
-    () => computeRadialLayout(rootWeights, topIndex, LANDING_ANGLE),
-    [rootWeights, topIndex],
+    () =>
+      bottomIndex >= 0
+        ? computeRadialLayout(rootWeights, bottomIndex, BOTTOM_ANGLE)
+        : computeRadialLayout(rootWeights, topIndex, LANDING_ANGLE),
+    [rootWeights, topIndex, bottomIndex],
   );
 
   // computeRadialLayout always returns angles wrapped to [0, 360) — re-rendering with a fresh
@@ -705,7 +718,7 @@ export function WheelRadialPopCoreCore({
       const base = rootAngleByRootId.get(rootId) ?? 0;
       const branches = coreLayoutsByRootId.get(rootId) ?? [];
       let requestedOffset = 0;
-      if (branches.length === 1) {
+      if (branches.length === 1 && rootId !== bottomRootId) {
         const { laidOut, angle } = branches[0];
         requestedOffset = computeRootChipOffsetDegrees(laidOut, angle);
       }
@@ -733,6 +746,7 @@ export function WheelRadialPopCoreCore({
     wheelItemCountRange,
     coreRootCircleRadius,
     wedgeSpanForRoot,
+    bottomRootId,
     branchNeedsByRootId,
   ]);
   const rootChipAngleByRootId = useMemo(
@@ -848,6 +862,7 @@ export function WheelRadialPopCoreCore({
           },
           wheelItemCountRange,
           {
+            deferLabels: true,
             rootLinkOrigin,
             selectedNodeId: panel?.node.id ?? null,
             dotRadiusMemory: dotRadiusMemoryRef.current,
@@ -928,6 +943,7 @@ export function WheelRadialPopCoreCore({
           wheelItemCountRange,
           {
             isCoreSector: true,
+            deferLabels: true,
             rootLinkOrigin,
             selectedNodeId: panel?.node.id ?? null,
             dotRadiusMemory: dotRadiusMemoryRef.current,
@@ -997,6 +1013,7 @@ export function WheelRadialPopCoreCore({
         wheelItemCountRange,
         {
           skipRootNode: true,
+          deferLabels: true,
           isMainstreamSector: isCenterMainstream,
           selectedNodeId: panel?.node.id ?? null,
           dotRadiusMemory: dotRadiusMemoryRef.current,
@@ -1037,10 +1054,10 @@ export function WheelRadialPopCoreCore({
         };
       }),
     ], wheelItemCountRange);
-    // A root's name usually spills past its chip, so the label itself forwards clicks to the chip.
+    // A root's name usually spills past its chip, so its label forwards clicks to the chip. The
+    // overlay copies these handlers onto the label it mounts (see mountRadialScreenLabels).
     originGroup
       .selectAll<SVGGElement, RootLabelDatum>("g.gtv-root-label")
-      .select("text")
       .on("click", (_event, d) => {
         const chip =
           d.id === centerNode.id
@@ -1049,7 +1066,12 @@ export function WheelRadialPopCoreCore({
         chip?.click();
       })
       .on("dblclick", (_event, d) => chipClickRef.current.doubleClick(() => focusOnNodeRef.current(d.id)));
-    return mountRadialScreenLabels(originGroup, screenLabelsRef.current, wheelItemCountRange, subscribeView);
+    originGroupRef.current = originGroup.node();
+    const unmountLabels = mountRadialScreenLabels(originGroup, screenLabelsRef.current, wheelItemCountRange, subscribeView);
+    return () => {
+      originGroupRef.current = null;
+      unmountLabels();
+    };
   }, [
     subscribeView,
     centerNode,
@@ -1178,18 +1200,22 @@ export function WheelRadialPopCoreCore({
   // Starts the view fit to the wheel + rendered pop sectors instead of at scale 1 / pan (0, 0) —
   // guarded so it only fires once popSvgRef has actually rendered content, and never again
   // afterward so it doesn't fight the user's own pan/zoom on later selections/expansions.
+  // Measures two boxes, and only when the group, wheel size or frame changes: a per-node union made every
+  // zoom and rerender cost grow with the tree. Refits from ResizeObserver read the stored group as well.
+  const fitKeyRef = useRef<{ group: SVGGElement | null; radius: number; frame: string } | null>(null);
   useEffect(() => {
-    const elements = [
-      wheelCircleRef.current,
-      ...queryTreeContentElements(popSvgRef.current),
-    ];
+    const group = originGroupRef.current;
+    const last = fitKeyRef.current;
+    if (last && last.group === group && last.radius === coreRootCircleRadius && last.frame === viewportFrame) return;
+    const elements = [wheelCircleRef.current, group];
     if (!elements.some(Boolean)) return;
+    fitKeyRef.current = { group, radius: coreRootCircleRadius, frame: viewportFrame };
     panZoom.fitToFrame(elements, { silent: true });
   });
 
   const handleChipClick = (rootId: string) => {
     setTopRootId(rootId);
-    if (allowWheelRotation) setRotationTopRootId(rootId);
+    if (allowWheelRotation && bottomIndex < 0) setRotationTopRootId(rootId);
   };
 
   // The center (and the focus node, which isn't drawn when its pop child is the center) has no
@@ -1503,10 +1529,7 @@ export function WheelRadialPopCoreCore({
         zoomControls={showZoomControls}
         leading={floatingControlsLeading}
         busy={busy}
-        onFit={() => panZoom.fitToFrame([
-                wheelCircleRef.current,
-                ...queryTreeContentElements(popSvgRef.current),
-              ])}
+        onFit={() => panZoom.fitToFrame([wheelCircleRef.current, originGroupRef.current])}
       />
     </div>
   );

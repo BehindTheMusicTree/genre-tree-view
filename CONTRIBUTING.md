@@ -57,10 +57,9 @@ Use `PLAYWRIGHT_CHANNEL=chrome pnpm test:browser` to use a locally installed Chr
 | Scope | Lines / statements | Branches | Functions |
 | --- | --- | --- | --- |
 | Whole library | 90% | 85% | 90% |
-| Each selection, pan/zoom, outline and node-selection module | 95% | 90% | 90% |
+| Each selection, pan/zoom and node-selection module | 95% | 90% | 90% |
 
-The stricter scope names `use-node-info-panel`, `use-pan-zoom`, and
-`GenreTreeOutline` explicitly. Each file must pass independently so coverage in one cannot hide
+The stricter scope names `use-node-info-panel` and `use-pan-zoom` explicitly. Each file must pass independently so coverage in one cannot hide
 untested behavior in another. Public export/type declarations and benchmarks remain excluded;
 do not exclude executable behavior to make a gate pass. Thresholds do not auto-update.
 
@@ -145,7 +144,11 @@ Both checks need Chrome on Android through ADB: iPhones and other browsers do no
 expose the trace counters. Connect one phone with ADB authorized, unlock it and open
 Chrome in portrait, then run `pnpm build` and `pnpm test:android:physical`. The runner
 reserves TCP 4174 for the preview and TCP 9334 for Chrome DevTools. It opens a fresh
-playground tab without clearing Chrome data.
+playground tab without clearing Chrome data. A replay records the two mappings it adds
+in `$TMPDIR/android-replay-tunnels-<serial>.json` and removes them on exit. A killed run
+leaves that record: the next replay on the phone removes only the mappings it names, and
+refuses a mapping that no replay opened (remove that one manually with `adb reverse --remove`
+or `adb forward --remove` once you confirm it is stale).
 
 On its affected baseline, a check's spec is deliberately red: a valid run ends with
 that check's failure assertion, not a setup, input, or tracing error. Per-run
@@ -191,6 +194,12 @@ trace, no render passes or frame reports, no zoom-out, phone not validated) publ
 nothing for that check. An agent may replay only its own PR, under the conditions in
 `AGENTS.md`; otherwise it says in the PR description and in its report that the PR
 waits for a replay.
+
+Retries: an invalid replay that measured nothing (no phone, locked phone, lost focus,
+ADB error, a viewport or setup failure before any measurement) may be retried on the same
+commit once its cause is fixed, at most once more. Keep each attempt's log. A replay that
+measured a regression is not retried on the same commit. Two consecutive invalid replays
+on one commit stop the retries: diagnose the setup before trying again.
 
 To replay a PR, from a clean checkout of `origin/main` with dependencies installed
 and a validated phone connected:
