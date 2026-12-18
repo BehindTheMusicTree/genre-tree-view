@@ -873,6 +873,25 @@ describe("GenreTreeWheelRadialPopCore", () => {
     expect(small).toBeLessThan(40);
   });
 
+  it("refits and measures the rebuilt content group when the nodes change, but not on an unchanged rerender", () => {
+    const { container, rerender } = render(<GenreTreeWheelRadialPopCore nodes={NODES_WITH_POP} />);
+    const viewport = container.querySelector(".gtv-wheel-container") as HTMLElement;
+    const read = new Set<Element>();
+    const spy = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      read.add(this);
+      return this === viewport ? makeRect(0, 0, 800, 600) : makeRect(0, 0, 0, 0);
+    });
+
+    rerender(<GenreTreeWheelRadialPopCore nodes={NODES_WITH_POP} />);
+    expect(spy.mock.calls.length).toBe(0);
+
+    const extra = { id: "pop-extra", parentId: "pop", name: "Extra", itemCount: 1 };
+    rerender(<GenreTreeWheelRadialPopCore nodes={[...NODES_WITH_POP, extra]} />);
+    expect(spy.mock.calls.length).toBeGreaterThan(0);
+    expect(read.has(container.querySelector(".gtv-wheel-pop-layer > g")!)).toBe(true);
+    spy.mockRestore();
+  });
+
   describe("region label", () => {
     // Viewport 800x600 with the wheel center far to its left, so the viewport center sits at 90°
     // (root-a "Rock"'s sector) and well outside the mainstream circle.
