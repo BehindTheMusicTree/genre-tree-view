@@ -487,16 +487,21 @@ export function WheelRadialPopCoreCore({
   // without being clipped.
   const maxCoreExtentDelta = useMemo(() => {
     let extent = 0;
-    branchHierarchiesByRootId.forEach(({ core }) => {
+    branchHierarchiesByRootId.forEach(({ core }, rootId) => {
       core.forEach((hierarchy) => {
         extent = Math.max(
           extent,
-          calculateCoreSubtreeRadialExtent(hierarchy, POP_TREE_DEPTH_RADIAL_SPACING, 0),
+          calculateCoreSubtreeRadialExtent(
+            hierarchy,
+            POP_TREE_DEPTH_RADIAL_SPACING,
+            0,
+            rootId !== hiddenRootIdResolved,
+          ),
         );
       });
     });
     return extent;
-  }, [branchHierarchiesByRootId]);
+  }, [branchHierarchiesByRootId, hiddenRootIdResolved]);
 
   // Pins coreRootCircleRadius so the deepest node of the deepest developed pop branch (which
   // climbs inward from coreRootCircleRadius by a fixed depthSpacing per depth step — see

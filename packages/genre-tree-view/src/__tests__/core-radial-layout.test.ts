@@ -157,6 +157,14 @@ describe("calculateCoreSubtreeRadialExtent", () => {
     expect(extent).toBeCloseTo((maxDepth + 1) * POP_TREE_DEPTH_RADIAL_SPACING + MAX_NODE_WIDTH / 2 + 24, 5);
   });
 
+  it("drops one depth step when firstStepOutward is false (hidden World Music root)", () => {
+    const hierarchy = buildCoreHierarchy(d3, rockCore.slice(1));
+    const withStep = calculateCoreSubtreeRadialExtent(hierarchy, POP_TREE_DEPTH_RADIAL_SPACING, 0, true);
+    const withoutStep = calculateCoreSubtreeRadialExtent(hierarchy, POP_TREE_DEPTH_RADIAL_SPACING, 0, false);
+
+    expect(withStep - withoutStep).toBeCloseTo(POP_TREE_DEPTH_RADIAL_SPACING, 5);
+  });
+
   it("offsets the extent by the given coreRootCircleRadius", () => {
     const hierarchy = buildCoreHierarchy(d3, rockCore.slice(1));
     const coreRootCircleRadius = 400;

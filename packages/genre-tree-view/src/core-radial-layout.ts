@@ -76,9 +76,10 @@ export function calculateCoreSubtreeRadialExtent(
   hierarchy: D3Node,
   depthSpacing: number,
   coreRootCircleRadius = 0,
+  firstStepOutward = true,
 ): number {
   return (
-    getRadialDepthRadius(hierarchy.height + 1, coreRootCircleRadius, depthSpacing) +
+    getRadialDepthRadius(hierarchy.height + (firstStepOutward ? 1 : 0), coreRootCircleRadius, depthSpacing) +
     MAX_NODE_WIDTH / 2 +
     CORE_SUBTREE_OUTER_MARGIN
   );
