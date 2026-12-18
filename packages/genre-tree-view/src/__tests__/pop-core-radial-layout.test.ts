@@ -1314,6 +1314,11 @@ describe("mountRadialScreenLabels", () => {
 
   /** A visible label whose box lies outside the window a 400x800 viewport at the origin mounts: 256 CSS px
    * of overscan past each edge, so x beyond 200 + 256 or y beyond 400 + 256 at zoom 1. */
+  /** The worst-case glyph overrun the overlay windows text by (0.4 em per glyph), per side. */
+  function textPad(id: string, fontSize: number): number {
+    return (siblings.find((node) => node.id === id)?.name.length ?? 0) * fontSize * 0.4;
+  }
+  
   function farVisibleLabel(placed: ReturnType<typeof labelPlacements>) {
     return [...placed].find(([, label]) => !label.hidden
       && (label.box.x1 < -456 || label.box.x0 > 456 || label.box.y1 < -656 || label.box.y0 > 656))!;
@@ -1329,6 +1334,21 @@ describe("mountRadialScreenLabels", () => {
 
     move({ x: -far.x, y: -far.y, k: 1 });
     expect(textOf(farId)).not.toBeNull();
+  });
+
+  it("mounts a label whose glyphs reach into the window even when its collision box lies just beyond it", () => {
+    const range = getItemCountRange(siblings);
+    const origin = createSvg();
+    renderPopSubtree(d3, origin, computePopRadialLayout(d3, buildPopHierarchy(d3, siblings), 0, 1000, 6), "#123456", null, [], noopCallbacks, range, { deferLabels: true });
+    const { move, textOf } = mountViewport(origin, range);
+    // Window edge at x = box.x0 - pad/2: the box is beyond it, but its text reaches back inside by pad.
+    const [id, label] = [...labelPlacements(origin, range, 1)].find(([nodeId, placed]) => {
+      const pad = textPad(nodeId, placed.fontSize);
+      return !placed.hidden && pad > 2 && placed.box.x0 > 0 && placed.box.y0 > -600 && placed.box.y1 < 600;
+    })!;
+    const pad = textPad(id, label.fontSize);
+    move({ x: 456 - (label.box.x0 - pad / 2), y: 0, k: 1 });
+    expect(textOf(id)).not.toBeNull();
   });
 
   it("keeps the text of interior labels across small pans, without remounting it", () => {
@@ -1418,14 +1438,26 @@ describe("mountRadialScreenLabels", () => {
     const origin = createSvg();
     renderPopSubtree(d3, origin, computePopRadialLayout(d3, buildPopHierarchy(d3, siblings), 0, 1000, 6), "#123456", null, [], noopCallbacks, range, { deferLabels: true });
     const { move, textOf } = mountViewport(origin, range);
-    // Inside the window at zoom 1 but beyond the window at zoom 3 (x in [-285, 19] there), with the view
-    // staying inside the mounted window, so only the projected-size trigger can refresh it.
-    const [id] = [...labelPlacements(origin, range, 1)].find(([, label]) => !label.hidden
-      && label.box.x0 > 20 && label.box.x1 < 456)!;
-    expect(textOf(id)).not.toBeNull();
+    // Every visible label whose text reach is inside the zoom-1 window but outside the zoom-N window must lose
+    // its text, although the view stays inside the mounted window. The first zoom that strands a label is used.
+    const placed = [...labelPlacements(origin, range, 1)];
+    const reachOf = ([nodeId, label]: (typeof placed)[number]) => {
+      const pad = textPad(nodeId, label.fontSize);
+      return { x0: label.box.x0 - pad, x1: label.box.x1 + pad, y0: label.box.y0, y1: label.box.y1 };
+    };
+    const strandedAt = (zoom: number) => placed.filter((entry) => {
+      const reach = reachOf(entry);
+      const insideAtOne = reach.x0 > -456 && reach.x1 < 456 && reach.y0 > -656 && reach.y1 < 656;
+      const outside = reach.x1 < -256 / zoom - 200 || reach.x0 > (400 + 256) / zoom - 200
+        || reach.y1 < -256 / zoom - 400 || reach.y0 > (800 + 256) / zoom - 400;
+      return !entry[1].hidden && insideAtOne && outside;
+    });
+    const zoom = [1.25, 1.5, 1.75, 2, 2.5, 3].find((candidate) => strandedAt(candidate).length > 0)!;
+    const leaves = strandedAt(zoom);
+    for (const [id] of leaves) expect(textOf(id)).not.toBeNull();
 
-    move({ x: 0, y: 0, k: 3 });
-    expect(textOf(id)).toBeNull();
+    move({ x: 0, y: 0, k: zoom });
+    for (const [id] of leaves) expect(textOf(id)).toBeNull();
   });
 });
 

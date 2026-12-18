@@ -13,7 +13,7 @@ interface Placement {
   anchor: string;
   fontSize: number;
   hidden: boolean;
-  /** The label's box in wheel coordinates, used to test it against the mounted window. */
+  /** The label's text reach in wheel coordinates, used to test it against the mounted window. */
   box: Box;
 }
 
@@ -48,6 +48,15 @@ function viewWindow(view: PanZoomView, width: number, height: number, marginPx: 
 
 function intersects(a: Box, b: Box): boolean {
   return a.x0 <= b.x1 && a.x1 >= b.x0 && a.y0 <= b.y1 && a.y1 >= b.y0;
+}
+
+/** The collision box estimates text width at 0.6 em per glyph, while wide glyphs can take up to 1 em. Windowing
+ * pads the box by that worst-case overrun on each side, so glyphs never stay visible after their text unmounts. */
+const GLYPH_OVERRUN_EM = 0.4;
+
+function textReach(box: Box, text: string, fontSize: number): Box {
+  const pad = text.length * fontSize * GLYPH_OVERRUN_EM;
+  return { x0: box.x0 - pad, x1: box.x1 + pad, y0: box.y0, y1: box.y1 };
 }
 
 /** A mounted window needs replacing when the viewport nears its edge, or when zooming has projected it
@@ -170,8 +179,9 @@ export function mountRadialScreenLabels(
       hideCollidingLabels(d3, origin, range, view.k, (owner, dx, dy, anchor, fontSize, hidden, box) => {
         const label = labels.get(owner)!;
         const { x, y } = d3.select<SVGGElement, { x: number; y: number }>(owner).datum();
-        label.placement = { x: x + dx, y: y + dy, anchor, fontSize, hidden, box };
-        label.inWindow = !hidden && (!covered || intersects(box, covered));
+        const reach = textReach(box, label.spec.text, fontSize);
+        label.placement = { x: x + dx, y: y + dy, anchor, fontSize, hidden, box: reach };
+        label.inWindow = !hidden && (!covered || intersects(reach, covered));
         syncLabel(label);
       });
     }
