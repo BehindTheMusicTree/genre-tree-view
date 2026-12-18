@@ -206,10 +206,12 @@ async function edgeBackground(page: Page, edge: "left" | "right") {
 }
 
 /** Pans the content by `dx` CSS px with the mouse, in drags that each stay inside the viewport. */
-/** `whileDown` runs once the final chunk has moved the content, with the pointer still pressed. */
+/** `whileDown` runs once the content has moved, with the pointer still pressed, so it must fit a single drag:
+ * an earlier release could change the label on its own. */
 async function panContentBy(page: Page, dx: number, whileDown?: () => Promise<void>) {
   const rect = (await page.locator(viewportSelector).boundingBox())!;
   const chunk = rect.width - 160;
+  if (whileDown && Math.abs(dx) > chunk) throw new Error(`a pan of ${dx} px needs several drags; whileDown requires one`);
   let remaining = dx;
   for (let drag = 0; drag < 8 && Math.abs(remaining) > 1; drag++) {
     const step = Math.sign(remaining) * Math.min(Math.abs(remaining), chunk);
@@ -233,18 +235,20 @@ test("a pan moves a mounted label beyond the overscan so its text leaves, and a 
   for (let i = 0; i < 16; i++) await page.mouse.wheel(0, -100);
   await expect.poll(async () => (await matrix(page)).k, { timeout: 15_000 }).toBeGreaterThan(before.k * 2);
   await expect(page.locator(".gtv-gesture-shield")).toBeHidden();
-  // A label whose text is mounted and whose center is well inside the viewport.
+  // The rightmost mounted label well inside the viewport, so the outward pan fits a single drag.
   const target = await viewport.evaluate((element) => {
     const view = element.getBoundingClientRect();
+    let best: { id: string; x: number } | undefined;
     for (const text of element.querySelectorAll(".gtv-wheel-screen-labels [data-gtv-node-id] .gtv-node-label:not(.gtv-node-label--hidden)")) {
       const box = text.getBoundingClientRect();
       const x = box.left + box.width / 2;
       const y = box.top + box.height / 2;
-      if (x > view.left + 100 && x < view.right - 100 && y > view.top + 100 && y < view.bottom - 100) {
-        return { id: text.parentElement!.getAttribute("data-gtv-node-id")! };
+      if (x > view.left + 100 && x < view.right - 100 && y > view.top + 100 && y < view.bottom - 100 && (!best || x > best.x)) {
+        best = { id: text.parentElement!.getAttribute("data-gtv-node-id")!, x };
       }
     }
-    throw new Error("No mounted label well inside the wheel viewport");
+    if (!best) throw new Error("No mounted label well inside the wheel viewport");
+    return { id: best.id };
   });
   const label = page.locator(`.gtv-wheel-screen-labels [data-gtv-node-id="${target.id}"] .gtv-node-label`);
   await expect(label).toHaveCount(1);
