@@ -99,28 +99,27 @@ for (const selector of [".gtv-wheel-chip", "g.node .gtv-node-label:not(.gtv-node
   });
 }
 
-test("hovering a dot reveals its collision-hidden label", async ({ page, isMobile }) => {
+test("hovering a dot mounts its collision-hidden label until the pointer leaves", async ({ page, isMobile }) => {
   test.skip(isMobile, "requires mouse hover");
-  const target = await page.locator(".gtv-wheel-screen-labels [data-gtv-node-id] .gtv-node-label--hidden").evaluateAll((labels) => {
-    for (const label of labels) {
-      const id = label.parentElement?.getAttribute("data-gtv-node-id");
-      const owner = document.getElementById(`group-${id}`);
-      const dot = owner?.querySelector(".gtv-node-dot");
-      if (!dot) continue;
+  // Hidden labels are not mounted, so pick a dot whose overlay has no label text yet.
+  const target = await page.locator(".gtv-node-dot").evaluateAll((dots) => {
+    for (const dot of dots) {
+      const owner = dot.closest<SVGGElement>("g.node");
+      const id = owner?.id.slice("group-".length);
+      if (!owner || !id || document.querySelector(`.gtv-wheel-screen-labels [data-gtv-node-id="${id}"] text`)) continue;
       const { x, y, width, height } = dot.getBoundingClientRect();
       const point = { x: x + width / 2, y: y + height / 2 };
-      if (owner?.contains(document.elementFromPoint(point.x, point.y))) return { id, ...point };
+      if (owner.contains(document.elementFromPoint(point.x, point.y))) return { id, ...point };
     }
-    throw new Error("No hoverable dot with a hidden label");
+    throw new Error("No hoverable dot without a mounted label");
   });
-  const label = page.locator(`[data-gtv-node-id="${target.id}"] .gtv-node-label`);
-  await expect(label).toHaveCSS("visibility", "hidden");
-  await expect(label).toHaveCSS("pointer-events", "none");
+  const label = page.locator(`.gtv-wheel-screen-labels [data-gtv-node-id="${target.id}"] .gtv-node-label`);
+  await expect(label).toHaveCount(0);
   await page.mouse.move(target.x, target.y);
   await expect(label).toHaveCSS("visibility", "visible");
   await expect(label).toHaveCSS("pointer-events", "all");
   await page.mouse.move(0, 0);
-  await expect(label).toHaveCSS("visibility", "hidden");
+  await expect(label).toHaveCount(0);
 });
 
 test("a pan brings a projected label from outside the settled viewport into view", async ({ page, isMobile }) => {
