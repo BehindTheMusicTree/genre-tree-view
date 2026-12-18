@@ -62,6 +62,9 @@ describe("buildMuseDemoNodes", () => {
     for (const id of ["rock", "pop", "alt-under-rock", "alt-under-pop"]) {
       expect(byId.get(id)?.muted, id).not.toBe(true);
     }
+    // Subtree totals: a parent carries at least its unmuted child's count.
+    expect(byId.get("rock")!.itemCount).toBeGreaterThanOrEqual(byId.get("alt-under-rock")!.itemCount);
+    expect(byId.get("pop")!.itemCount).toBeGreaterThanOrEqual(byId.get("alt-under-pop")!.itemCount);
   });
 
   it("mutes rows outside the Muse footprint", () => {
