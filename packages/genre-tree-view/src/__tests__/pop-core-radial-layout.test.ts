@@ -66,10 +66,10 @@ const noopCallbacks: RenderPopSubtreeCallbacks = {
 /** The collision pass's placement of every label, keyed by its owner's id. The paint runs for hidden
  * labels too, so this reads what the overlay would mount without any label text in the DOM. */
 function labelPlacements(origin: d3.Selection<SVGGElement, unknown, null, undefined>, range: ReturnType<typeof getItemCountRange>, zoom: number) {
-  const placed = new Map<string, { hidden: boolean; anchor: string; fontSize: number; x: number; y: number }>();
-  hideCollidingLabels(d3, origin, range, zoom, (owner, dx, dy, anchor, fontSize, hidden) => {
+  const placed = new Map<string, { hidden: boolean; anchor: string; fontSize: number; x: number; y: number; box: { x0: number; x1: number; y0: number; y1: number } }>();
+  hideCollidingLabels(d3, origin, range, zoom, (owner, dx, dy, anchor, fontSize, hidden, box) => {
     const datum = d3.select(owner).datum() as { id?: string; data?: { id: string }; x: number; y: number };
-    placed.set(datum.id ?? datum.data!.id, { hidden, anchor, fontSize, x: datum.x + dx, y: datum.y + dy });
+    placed.set(datum.id ?? datum.data!.id, { hidden, anchor, fontSize, x: datum.x + dx, y: datum.y + dy, box });
   });
   return placed;
 }
@@ -1312,10 +1312,11 @@ describe("mountRadialScreenLabels", () => {
     };
   }
 
-  /** A visible label outside the window a 400x800 viewport at the origin mounts: 256 CSS px of overscan
-   * past each edge, so |x| beyond 200 + 256 or |y| beyond 400 + 256 at zoom 1. */
+  /** A visible label whose box lies outside the window a 400x800 viewport at the origin mounts: 256 CSS px
+   * of overscan past each edge, so x beyond 200 + 256 or y beyond 400 + 256 at zoom 1. */
   function farVisibleLabel(placed: ReturnType<typeof labelPlacements>) {
-    return [...placed].find(([, label]) => !label.hidden && (Math.abs(label.x) > 456 || Math.abs(label.y) > 656))!;
+    return [...placed].find(([, label]) => !label.hidden
+      && (label.box.x1 < -456 || label.box.x0 > 456 || label.box.y1 < -656 || label.box.y0 > 656))!;
   }
 
   it("holds no text for a visible label beyond the viewport window, and mounts it once a pan brings it in", () => {
@@ -1394,6 +1395,37 @@ describe("mountRadialScreenLabels", () => {
     resize(1600, 2000);
     move({ x: 0, y: 0, k: 1 }, true);
     expect(textOf(farId)).not.toBeNull();
+  });
+
+  it("mounts a hovered visible label beyond the window until the pointer leaves", () => {
+    const range = getItemCountRange(siblings);
+    const origin = createSvg();
+    renderPopSubtree(d3, origin, computePopRadialLayout(d3, buildPopHierarchy(d3, siblings), 0, 1000, 6), "#123456", null, [], noopCallbacks, range, { deferLabels: true });
+    const { textOf } = mountViewport(origin, range);
+    const [farId] = farVisibleLabel(labelPlacements(origin, range, 1));
+    expect(textOf(farId)).toBeNull();
+
+    const owner = origin.select<SVGGElement>(`#group-${farId}`).node()!;
+    owner.dispatchEvent(new MouseEvent("mouseenter"));
+    expect(textOf(farId)).not.toBeNull();
+    owner.dispatchEvent(new MouseEvent("mouseleave"));
+    vi.advanceTimersByTime(150);
+    expect(textOf(farId)).toBeNull();
+  });
+
+  it("replaces the window during a live zoom-in whose projected window outgrows twice the viewport", () => {
+    const range = getItemCountRange(siblings);
+    const origin = createSvg();
+    renderPopSubtree(d3, origin, computePopRadialLayout(d3, buildPopHierarchy(d3, siblings), 0, 1000, 6), "#123456", null, [], noopCallbacks, range, { deferLabels: true });
+    const { move, textOf } = mountViewport(origin, range);
+    // Inside the window at zoom 1 but beyond the window at zoom 3 (x in [-285, 19] there), with the view
+    // staying inside the mounted window, so only the projected-size trigger can refresh it.
+    const [id] = [...labelPlacements(origin, range, 1)].find(([, label]) => !label.hidden
+      && label.box.x0 > 20 && label.box.x1 < 456)!;
+    expect(textOf(id)).not.toBeNull();
+
+    move({ x: 0, y: 0, k: 3 });
+    expect(textOf(id)).toBeNull();
   });
 });
 
