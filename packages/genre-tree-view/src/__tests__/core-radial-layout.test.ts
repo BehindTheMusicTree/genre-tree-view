@@ -62,6 +62,26 @@ describe("computeCoreRadialLayout", () => {
     });
   });
 
+  it("starts the first generation on coreRootCircleRadius when firstStepOutward is false (World Music)", () => {
+    const hierarchy = buildCoreHierarchy(d3, rockCore.slice(1));
+    const coreRootCircleRadius = 300;
+    const laidOut = computeCoreRadialLayout(
+      d3,
+      hierarchy,
+      90,
+      80,
+      coreRootCircleRadius,
+      POP_TREE_DEPTH_RADIAL_SPACING,
+      undefined,
+      false,
+    );
+
+    laidOut.each((d) => {
+      const radius = Math.hypot(d.x!, d.y!);
+      expect(radius).toBeCloseTo(coreRootCircleRadius + d.depth * POP_TREE_DEPTH_RADIAL_SPACING, 5);
+    });
+  });
+
   it("keeps every node's angle within the wedge centered on wedgeCenterAngleDegrees", () => {
     const hierarchy = buildCoreHierarchy(d3, rockCore.slice(1));
     const wedgeCenterDeg = 90;

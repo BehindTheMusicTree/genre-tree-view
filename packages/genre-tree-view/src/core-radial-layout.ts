@@ -53,13 +53,14 @@ export function computeCoreRadialLayout(
   coreRootCircleRadius: number,
   depthSpacing: number,
   dotRadius: number = NODE_LAYOUT_SLOT_RADIUS,
+  firstStepOutward = true,
 ): D3Node {
   return layoutWedge(
     d3Lib,
     hierarchy,
     wedgeCenterAngleDegrees,
     wedgeSpanDegrees,
-    coreRadiusOfDepth(coreRootCircleRadius, depthSpacing),
+    coreRadiusOfDepth(coreRootCircleRadius, depthSpacing, firstStepOutward),
     "between-children",
     dotRadius,
     true,
