@@ -206,7 +206,8 @@ async function edgeBackground(page: Page, edge: "left" | "right") {
 }
 
 /** Pans the content by `dx` CSS px with the mouse, in drags that each stay inside the viewport. */
-async function panContentBy(page: Page, dx: number) {
+/** `whileDown` runs once the final chunk has moved the content, with the pointer still pressed. */
+async function panContentBy(page: Page, dx: number, whileDown?: () => Promise<void>) {
   const rect = (await page.locator(viewportSelector).boundingBox())!;
   const chunk = rect.width - 160;
   let remaining = dx;
@@ -216,6 +217,7 @@ async function panContentBy(page: Page, dx: number) {
     await page.mouse.move(from.x, from.y);
     await page.mouse.down();
     await page.mouse.move(from.x + step, from.y, { steps: 12 });
+    if (whileDown && Math.abs(remaining - step) <= 1) await whileDown();
     await page.mouse.up();
     await frame(page);
     remaining -= step;
@@ -254,12 +256,19 @@ test("a pan moves a mounted label beyond the overscan so its text leaves, and a 
   const startX = await dotX();
 
   // Past the 256 px overscan on the right, with room for a label extending up to 344 px from its dot.
-  await panContentBy(page, rect.x + rect.width + 600 - startX);
+  // The removal and the return are checked while the pointer is still down, so a refresh only at gesture end would fail.
+  await panContentBy(page, rect.x + rect.width + 600 - startX, async () => {
+    await frame(page);
+    await expect(label).toHaveCount(0);
+  });
   await expect(page.locator(".gtv-gesture-shield")).toBeHidden();
   expect(await dotX()).toBeGreaterThan(rect.x + rect.width + 500);
   await expect(label).toHaveCount(0);
 
-  await panContentBy(page, startX - (await dotX()));
+  await panContentBy(page, startX - (await dotX()), async () => {
+    await frame(page);
+    await expect(label).toHaveCount(1);
+  });
   await expect(page.locator(".gtv-gesture-shield")).toBeHidden();
   await expect(label).toHaveCount(1);
   const point = await label.evaluate((text) => {

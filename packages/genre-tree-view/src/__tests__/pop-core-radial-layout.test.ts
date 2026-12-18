@@ -1439,7 +1439,7 @@ describe("mountRadialScreenLabels", () => {
     renderPopSubtree(d3, origin, computePopRadialLayout(d3, buildPopHierarchy(d3, siblings), 0, 1000, 6), "#123456", null, [], noopCallbacks, range, { deferLabels: true });
     const { move, textOf } = mountViewport(origin, range);
     // Every visible label whose text reach is inside the zoom-1 window but outside the zoom-N window must lose
-    // its text, although the view stays inside the mounted window. The first zoom that strands a label is used.
+    // its text, although the view stays inside the mounted window.
     const placed = [...labelPlacements(origin, range, 1)];
     const reachOf = ([nodeId, label]: (typeof placed)[number]) => {
       const pad = textPad(nodeId, label.fontSize);
@@ -1452,11 +1452,13 @@ describe("mountRadialScreenLabels", () => {
         || reach.y1 < -256 / zoom - 400 || reach.y0 > (800 + 256) / zoom - 400;
       return !entry[1].hidden && insideAtOne && outside;
     });
-    const zoom = [1.25, 1.5, 1.75, 2, 2.5, 3].find((candidate) => strandedAt(candidate).length > 0)!;
-    const leaves = strandedAt(zoom);
+    const zoom = [2.5, 3, 4, 6, 8].find((candidate) => strandedAt(candidate).length > 0);
+    expect(zoom, "a zoom above 2 strands a label, so the projected-size trigger is exercised").toBeDefined();
+    const leaves = strandedAt(zoom!);
+    expect(leaves.length).toBeGreaterThan(0);
     for (const [id] of leaves) expect(textOf(id)).not.toBeNull();
 
-    move({ x: 0, y: 0, k: zoom });
+    move({ x: 0, y: 0, k: zoom! });
     for (const [id] of leaves) expect(textOf(id)).toBeNull();
   });
 });
