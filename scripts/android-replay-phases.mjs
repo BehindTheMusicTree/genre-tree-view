@@ -36,5 +36,11 @@ export function createPhaseTimer({ now = () => performance.now(), budgetMs }) {
       }
     },
     report: () => phases.map((phase) => ({ ...phase })),
+    // The part of the elapsed time outside named phases is an await the harness does not time.
+    summary() {
+      const elapsedMs = now() - started;
+      const report = phases.map((phase) => ({ ...phase }));
+      return { elapsedMs, untimedMs: elapsedMs - report.reduce((sum, phase) => sum + phase.ms, 0), phases: report };
+    },
   };
 }
