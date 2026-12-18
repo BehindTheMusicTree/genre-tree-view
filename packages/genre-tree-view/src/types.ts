@@ -42,7 +42,7 @@ export interface GenreTreeNode {
 
 export type GenreTreePlayState = "playing" | "paused" | "loading";
 
-/** The Pop/Core radial layout (GenreTreeWheelRadialPopCore), the only view the library renders. */
+/** The only view mode. It selects the Pop/Core radial layout (GenreTreeWheelRadialPopCore); other renderers stay exported as standalone components. */
 export type GenreTreeViewMode = "pop-core";
 
 /** "horizontal" grows children rightward from a left root (default). "vertical" grows children
