@@ -1,10 +1,5 @@
 import type { GenreTreeNode } from "@behindthemusictree/genre-tree-view";
 
-/** The Muse seeds are keyed by genreId, not node id: one genre can occur under several parents,
- * each occurrence with its own node id. The type leaves genreId optional so the playground's other
- * tree state still type-checks; buildMuseDemoNodes enforces it at runtime. */
-export type GenreIdRow = GenreTreeNode & { genreId?: string | null };
-
 export const MIN_DEMO_ITEM_COUNT = 50;
 export const MAX_DEMO_ITEM_COUNT = 10000;
 
@@ -31,28 +26,19 @@ export function withSubtreeTotals<T extends GenreTreeNode>(ownCountNodes: T[]): 
 /** genreIds of the Muse-associated genres: alternative, progressive, space, art and hard rock. */
 export const MUSE_DEMO_GENRE_IDS = ["Q11366", "Q49451", "Q236913", "Q217467", "Q83270"];
 
-function genreIdOf(node: GenreIdRow): string {
-  if (typeof node.genreId !== "string" || node.genreId === "") {
-    throw new Error(`Muse demo: node "${node.id}" has no genreId`);
-  }
-  return node.genreId;
-}
-
-/** The canonical fixture has genre counts, not artist-to-genre assignments. This curated
- * Muse-associated subset gives the playground a deterministic filter toggle for checking that
- * both the metric domain and maximum node size respond when the visible node count changes. */
-export function buildMuseDemoNodes(nodes: GenreIdRow[]): GenreIdRow[] {
+/** Fixture rows are checked once at load (withGenreIds). A row the user adds in the playground has
+ * no genreId, belongs to no genre, and is muted like any other outsider. */
+export function buildMuseDemoNodes(nodes: GenreTreeNode[]): GenreTreeNode[] {
   const byId = new Map(nodes.map((node) => [node.id, node]));
   const retainedIds = new Set<string>();
   const centerNode = nodes.find((node) => node.name === "Mainstream Pop");
   if (centerNode) retainedIds.add(centerNode.id);
 
   // Every occurrence of a seed genre keeps its own ancestor chain, not just the first one found.
-  // Filtering on genreIdOf validates every node, not only the seeds.
   const seedGenreIds = new Set<string>(MUSE_DEMO_GENRE_IDS);
-  const seeds = nodes.filter((node) => seedGenreIds.has(genreIdOf(node)));
+  const seeds = nodes.filter((node) => node.genreId !== undefined && seedGenreIds.has(node.genreId));
   for (const seed of seeds) {
-    let node: GenreIdRow | undefined = seed;
+    let node: GenreTreeNode | undefined = seed;
     while (node) {
       retainedIds.add(node.id);
       node = node.parentId ? byId.get(node.parentId) : undefined;
@@ -61,7 +47,7 @@ export function buildMuseDemoNodes(nodes: GenreIdRow[]): GenreIdRow[] {
 
   // Mirrors artist selection in the app: nothing is pruned, genres outside the footprint are
   // muted and carry no artist count (so they size at the minimum).
-  const marked: GenreIdRow[] = nodes.map((node) => {
+  const marked: GenreTreeNode[] = nodes.map((node) => {
     if (!retainedIds.has(node.id)) return { ...node, muted: true, itemCount: 0 };
     let hash = 0;
     for (const char of node.id) hash = (hash * 31 + char.charCodeAt(0)) % 9973;
@@ -70,12 +56,14 @@ export function buildMuseDemoNodes(nodes: GenreIdRow[]): GenreIdRow[] {
   return withSubtreeTotals(marked);
 }
 
-/** The control fixture has no genreId column; its wikidataId is the same identifier the Muse seeds
- * use, so the demo keys on it there. Rows that already carry a genreId keep it. */
-export function withWikidataGenreIds(nodes: GenreTreeNode[]): GenreIdRow[] {
+/** Gives every fixture row a genreId, failing fast on a row with neither a genreId nor a wikidataId.
+ * The control fixture has no genreId column: its wikidataId is the identifier the Muse seeds use. */
+export function withGenreIds(nodes: GenreTreeNode[]): GenreTreeNode[] {
   return nodes.map((node) => {
-    const row = node as GenreIdRow;
-    if (typeof row.genreId === "string" && row.genreId !== "") return row;
-    return typeof row.wikidataId === "string" && row.wikidataId !== "" ? { ...row, genreId: row.wikidataId } : row;
+    if (node.genreId !== undefined) return node;
+    if (typeof node.wikidataId !== "string" || node.wikidataId === "") {
+      throw new Error(`Fixture row "${node.id}" has neither genreId nor wikidataId`);
+    }
+    return { ...node, genreId: node.wikidataId };
   });
 }

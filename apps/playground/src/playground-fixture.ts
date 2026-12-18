@@ -1,4 +1,5 @@
 import type { GenreTreeNode } from "@behindthemusictree/genre-tree-view";
+import { withGenreIds } from "./muse-demo";
 
 export type PlaygroundFixture = "world" | "control";
 
@@ -36,6 +37,6 @@ export function resolveFixture(search: string): ResolvedFixture {
 /** Loads the selected dataset only: the other JSON is never fetched or bundled into this chunk. */
 export function loadFixture(fixture: PlaygroundFixture): Promise<GenreTreeNode[]> {
   return fixture === "world"
-    ? import("./fixtures/genre-tree.json").then((m) => m.default as GenreTreeNode[])
-    : import("./fixtures/gesture-control.json").then((m) => m.default as GenreTreeNode[]);
+    ? import("./fixtures/genre-tree.json").then((m) => withGenreIds(m.default as GenreTreeNode[]))
+    : import("./fixtures/gesture-control.json").then((m) => withGenreIds(m.default as GenreTreeNode[]));
 }

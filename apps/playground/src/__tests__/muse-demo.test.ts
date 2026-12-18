@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import realGenreTreeFixture from "../fixtures/genre-tree.json";
-import { buildMuseDemoNodes, type GenreIdRow } from "../muse-demo";
+import type { GenreTreeNode } from "@behindthemusictree/genre-tree-view";
+import { buildMuseDemoNodes } from "../muse-demo";
 
 type FixtureRow = {
   id: string;
@@ -47,7 +48,7 @@ describe("canonical genre-tree fixture", () => {
 describe("buildMuseDemoNodes", () => {
   // Rock and Pop are roots; the Alternative rock seed occurs under both, so each occurrence must
   // keep its own footprint.
-  const synthetic: GenreIdRow[] = [
+  const synthetic: GenreTreeNode[] = [
     { id: "rock", parentId: null, genreId: "Q11399", name: "Rock music", itemCount: 0 },
     { id: "pop", parentId: null, genreId: "Q37073", name: "Mainstream Pop", itemCount: 0 },
     { id: "alt-under-rock", parentId: "rock", genreId: "Q11366", name: "Alternative rock", itemCount: 0 },
@@ -76,8 +77,8 @@ describe("buildMuseDemoNodes", () => {
     }
   });
 
-  it("fails fast when a node has no genreId", () => {
-    const withoutGenreId: GenreIdRow[] = [{ id: "orphan", parentId: null, name: "Orphan", itemCount: 1 }];
-    expect(() => buildMuseDemoNodes(withoutGenreId)).toThrow(/genreId/);
+  it("mutes a user-added row that has no genreId instead of failing", () => {
+    const userAdded: GenreTreeNode[] = [{ id: "new-1", parentId: null, name: "New", itemCount: 1 }];
+    expect(buildMuseDemoNodes(userAdded)[0].muted).toBe(true);
   });
 });

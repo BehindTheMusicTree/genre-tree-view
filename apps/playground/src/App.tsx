@@ -13,7 +13,7 @@ import {
 import { version as genreTreeViewVersion } from "@behindthemusictree/genre-tree-view/package.json";
 import { MusicNoteIcon, VisibilityIcon } from "./icons";
 import type { PlaygroundFixture } from "./playground-fixture";
-import { buildMuseDemoNodes, demoItemCount, withSubtreeTotals, withWikidataGenreIds } from "./muse-demo";
+import { buildMuseDemoNodes, demoItemCount, withSubtreeTotals } from "./muse-demo";
 
 type SizeMetric = "songs" | "views";
 
@@ -637,10 +637,10 @@ export function App({ fixture, initialPopCoreNodes }: { fixture: PlaygroundFixtu
   );
   const filteredPopCoreNodes = useMemo(() => {
     const base = museFilterEnabled
-      ? buildMuseDemoNodes(fixture === "control" ? withWikidataGenreIds(popCoreNodes) : popCoreNodes)
+      ? buildMuseDemoNodes(popCoreNodes)
       : popCoreNodes;
     return mutedDemo ? withDemoMuted(base) : base;
-  }, [fixture, museFilterEnabled, mutedDemo, popCoreNodes]);
+  }, [museFilterEnabled, mutedDemo, popCoreNodes]);
   const metricPopCoreNodes = useMemo(
     () => (sizeMetric === "views" ? withDemoViews(filteredPopCoreNodes) : filteredPopCoreNodes),
     [sizeMetric, filteredPopCoreNodes],

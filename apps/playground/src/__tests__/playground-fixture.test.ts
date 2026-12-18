@@ -6,7 +6,7 @@ import controlJson from "../fixtures/gesture-control.json";
 
 const controlFixture = controlJson as GenreTreeNode[];
 import { resolveFixture } from "../playground-fixture";
-import { buildMuseDemoNodes, withWikidataGenreIds, MUSE_DEMO_GENRE_IDS } from "../muse-demo";
+import { buildMuseDemoNodes, withGenreIds, MUSE_DEMO_GENRE_IDS } from "../muse-demo";
 
 const UUID = "12345678-1234-4123-8123-123456789abc";
 const LEGACY_VIEW = "3092.0,82.0,0.467737";
@@ -54,7 +54,7 @@ describe("gesture-control fixture", () => {
   });
 
   it("keys the Muse demo on the five seed genres, as the previous id-based filter did", () => {
-    const keyed = withWikidataGenreIds(controlFixture);
+    const keyed = withGenreIds(controlFixture);
     const seeded = keyed.filter((row) => MUSE_DEMO_GENRE_IDS.includes(row.genreId ?? ""));
     expect(seeded.map((row) => row.id).sort()).toEqual(
       ["alternative-rock", "art-rock", "hard-rock", "progressive-rock", "space-rock"],
@@ -64,8 +64,13 @@ describe("gesture-control fixture", () => {
     expect(muse.some((node) => node.name === "Mainstream Pop" && !node.muted)).toBe(true);
   });
 
-  it("leaves rows that already carry a genreId unchanged", () => {
-    const row = { id: "a", parentId: null, name: "A", itemCount: 1, genreId: "Q1", wikidataId: "Q2" };
-    expect(withWikidataGenreIds([row])[0].genreId).toBe("Q1");
+  it("fails fast at load on a fixture row with neither genreId nor wikidataId", () => {
+    const orphan = { id: "orphan", parentId: null, name: "Orphan", itemCount: 1 } as GenreTreeNode;
+    expect(() => withGenreIds([orphan])).toThrow(/neither genreId nor wikidataId/);
+  });
+
+  it("keeps an existing genreId", () => {
+    const row = { id: "a", parentId: null, name: "A", itemCount: 1, genreId: "Q1", wikidataId: "Q2" } as GenreTreeNode;
+    expect(withGenreIds([row])[0].genreId).toBe("Q1");
   });
 });
