@@ -1,7 +1,8 @@
-// Owns the ADB tunnels a physical replay opens on the phone (#532). A replay records each mapping it adds in a state
-// file before adding it, so a run whose worker was killed leaves a record that the next run can reclaim. Mappings not
-// recorded by a replay are never removed: a conflict stops the run instead.
-import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+// Owns the ADB tunnels a physical replay opens on the phone (#532). The replay claims a record file exclusively, notes
+// each mapping before adding it and confirms it afterwards. A run whose worker was killed leaves its record behind, and
+// the next run reclaims only the mappings that record names, once its process is gone. Mappings not recorded by a
+// replay are never removed: a conflict stops the run instead.
+import { linkSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 
 // `forward LOCAL REMOTE` and `reverse REMOTE LOCAL` take their arguments in opposite order: both are stored as local/remote.
 export const TUNNELS = [
@@ -44,35 +45,76 @@ function unwind(adb, tunnels) {
   return errors;
 }
 
-export function acquireTunnels({ adb, statePath, pid = process.pid, isAlive = alive }) {
-  if (existsSync(statePath)) {
-    const owner = JSON.parse(readFileSync(statePath, "utf8"));
-    if (isAlive(owner.pid)) throw new Error(`another replay (pid ${owner.pid}) holds the phone tunnels; wait for it to finish`);
+// Writes via a temporary file and a rename, so a kill mid-write never leaves a truncated record.
+function save(statePath, record) {
+  writeFileSync(`${statePath}.tmp`, JSON.stringify(record));
+  renameSync(`${statePath}.tmp`, statePath);
+}
+
+function readOwner(statePath) {
+  const unreadable = () => new Error(`replay record ${statePath} is unreadable; check the phone (adb reverse --list, adb forward --list), remove the record and rerun`);
+  let owner;
+  try {
+    owner = JSON.parse(readFileSync(statePath, "utf8"));
+  } catch {
+    throw unreadable();
+  }
+  if (!Number.isInteger(owner?.pid) || !Array.isArray(owner.tunnels)) throw unreadable();
+  return owner;
+}
+
+// Creates the record only if none exists (link fails with EEXIST otherwise), reclaiming a dead owner's tunnels first.
+function claim(adb, statePath, pid, isAlive) {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const tmp = `${statePath}.${pid}.claim`;
+    writeFileSync(tmp, JSON.stringify({ pid, tunnels: [] }));
+    try {
+      linkSync(tmp, statePath);
+      return;
+    } catch (error) {
+      if (error.code !== "EEXIST") throw error;
+    } finally {
+      rmSync(tmp, { force: true });
+    }
+    const owner = readOwner(statePath);
+    // A record of this process is a failed release of an earlier replay in the same worker: nothing else is using it.
+    if (owner.pid !== pid && isAlive(owner.pid)) throw new Error(`another replay (pid ${owner.pid}) holds the phone tunnels; wait for it to finish`);
     const errors = unwind(adb, owner.tunnels);
     if (errors.length) throw new AggregateError(errors, `could not reclaim the tunnels of replay pid ${owner.pid}; record kept in ${statePath}`);
     rmSync(statePath, { force: true });
   }
+  throw new Error(`could not claim the replay record ${statePath}; another replay may be starting`);
+}
 
-  for (const tunnel of TUNNELS) {
-    if (listed(adb, tunnel)) {
-      throw new Error(`${tunnel.kind} ${tunnel.local} is already mapped on the phone and was not opened by a replay; remove it manually if stale`);
-    }
-  }
+export function acquireTunnels({ adb, statePath, pid = process.pid, isAlive = alive }) {
+  claim(adb, statePath, pid, isAlive);
 
   const acquired = [];
-  const record = (tunnel) => {
-    acquired.push(tunnel);
-    writeFileSync(statePath, JSON.stringify({ pid, tunnels: acquired }));
-  };
+  let pending = null;
+  const record = () => save(statePath, { pid, tunnels: pending ? [...acquired, pending] : acquired });
   try {
     for (const tunnel of TUNNELS) {
-      record(tunnel);
+      if (listed(adb, tunnel)) {
+        throw new Error(`${tunnel.kind} ${tunnel.local} is already mapped on the phone and was not opened by a replay; remove it manually if stale`);
+      }
+      // Noted before the add so a crash in between still leaves the mapping on record.
+      pending = tunnel;
+      record();
       add(adb, tunnel);
+      acquired.push(tunnel);
+      pending = null;
+      record();
     }
   } catch (error) {
+    // A pending tunnel whose add failed is not ours: only confirmed acquisitions are unwound.
+    pending = null;
     const errors = unwind(adb, acquired);
-    if (errors.length === 0) rmSync(statePath, { force: true });
-    throw errors.length ? new AggregateError([error, ...errors], "replay tunnel setup failed and cleanup failed") : error;
+    if (errors.length) {
+      record();
+      throw new AggregateError([error, ...errors], `replay tunnel setup failed and cleanup failed; record kept in ${statePath}`);
+    }
+    rmSync(statePath, { force: true });
+    throw error;
   }
 
   return {

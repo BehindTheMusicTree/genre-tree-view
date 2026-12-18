@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { acquireTunnels } from "./android-replay-tunnels.mjs";
 
 // A fake adb with the same mapping semantics as the real one: no-rebind refuses an existing mapping.
-function fakeAdb({ failAdd = null } = {}) {
+function fakeAdb({ failAdd = null, beforeAdd = null } = {}) {
   const reverse = new Map();
   const forward = new Map();
   const adb = (...args) => {
@@ -21,6 +21,7 @@ function fakeAdb({ failAdd = null } = {}) {
     }
     if (rest[0] === "--no-rebind") {
       const [key, value] = [rest[1], rest[2]];
+      beforeAdd?.(kind, table);
       if (failAdd === kind) throw new Error(`adb ${kind}: injected failure`);
       if (table.has(key)) throw new Error(`adb ${kind}: cannot rebind existing socket`);
       table.set(key, value);
@@ -70,6 +71,28 @@ test("refuses a mapping no replay recorded, and leaves it untouched", () => {
   assert.equal(existsSync(statePath), false);
 });
 
+test("a foreign mapping that appears before the add is not unwound", () => {
+  // Another session maps the DevTools port between our check and our add (#533 review).
+  const { adb, reverse, forward } = fakeAdb({
+    beforeAdd: (kind, table) => {
+      if (kind === "forward") table.set("tcp:9334", "localabstract:chrome_devtools_remote");
+    },
+  });
+  assert.throws(() => acquireTunnels({ adb, statePath, pid: process.pid, isAlive: never }), /cannot rebind/);
+  assert.equal(reverse.size, 0);
+  assert.equal(forward.get("tcp:9334"), "localabstract:chrome_devtools_remote");
+  assert.equal(existsSync(statePath), false);
+  forward.clear();
+});
+
+test("an unreadable record stops the run and names the file", () => {
+  const { adb, reverse, forward } = fakeAdb();
+  writeFileSync(statePath, "{\"pid\": 12");
+  assert.throws(() => acquireTunnels({ adb, statePath, pid: process.pid, isAlive: never }), /is unreadable/);
+  assert.equal(reverse.size + forward.size, 0);
+  rmSync(statePath, { force: true });
+});
+
 test("stops while another live replay owns the tunnels", () => {
   const { adb, reverse } = fakeAdb();
   writeFileSync(statePath, JSON.stringify({ pid: 4242, tunnels: [] }));
@@ -100,4 +123,20 @@ test("keeps the record when cleanup fails, so the next run can retry", () => {
   offline = false;
   acquireTunnels({ adb: flaky, statePath, pid: process.pid, isAlive: (pid) => pid !== process.pid }).release();
   assert.equal(reverse.size + forward.size, 0);
+});
+
+test("reclaims a record left by this process after a failed release", () => {
+  const { adb, reverse, forward } = fakeAdb();
+  reverse.set("tcp:4174", "tcp:4174");
+  writeFileSync(statePath, JSON.stringify({ pid: process.pid, tunnels: [{ kind: "reverse", local: "tcp:4174", remote: "tcp:4174" }] }));
+  acquireTunnels({ adb, statePath, pid: process.pid, isAlive: () => true }).release();
+  assert.equal(reverse.size + forward.size, 0);
+  assert.equal(existsSync(statePath), false);
+});
+
+test("a record without its tunnels list is reported as unreadable", () => {
+  const { adb } = fakeAdb();
+  writeFileSync(statePath, JSON.stringify({ pid: deadPid }));
+  assert.throws(() => acquireTunnels({ adb, statePath, pid: process.pid, isAlive: never }), /is unreadable/);
+  rmSync(statePath, { force: true });
 });
