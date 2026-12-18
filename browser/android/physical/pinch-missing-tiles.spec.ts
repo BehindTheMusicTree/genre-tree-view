@@ -13,14 +13,17 @@ interface TraceEvent {
 
 test("a recorded Android zoom-out paints without missing tiles", async () => {
   const info = test.info();
-  await withPhoneTab(pinch, "missing-tiles", async ({ serial, fingerprint, model, browser, page, cdp, state }) => {
-    await expect.poll(async () => Math.abs((await state()).scale - pinch.stage.scale)).toBeLessThan(0.005);
-    // Let the initial compositing and raster work settle before starting the capture.
-    await delay(1500);
-    const before = await state();
-    expect(Math.abs(before.width - pinch.wheel.width)).toBeLessThan(2);
-    expect(Math.abs(before.height - pinch.wheel.height)).toBeLessThan(2);
-    expect(Math.hypot(before.x - pinch.stage.x, before.y - pinch.stage.y)).toBeLessThan(12);
+  await withPhoneTab(pinch, "missing-tiles", async ({ serial, fingerprint, model, browser, page, cdp, state, phase, remainingMs }) => {
+    const before = await phase("readiness", async () => {
+      await expect.poll(async () => Math.abs((await state()).scale - pinch.stage.scale)).toBeLessThan(0.005);
+      // Let the initial compositing and raster work settle before starting the capture.
+      await delay(1500);
+      const settled = await state();
+      expect(Math.abs(settled.width - pinch.wheel.width)).toBeLessThan(2);
+      expect(Math.abs(settled.height - pinch.wheel.height)).toBeLessThan(2);
+      expect(Math.hypot(settled.x - pinch.stage.x, settled.y - pinch.stage.y)).toBeLessThan(12);
+      return settled;
+    }, 15_000);
 
     const events: TraceEvent[] = [];
     cdp.on("Tracing.dataCollected", ({ value }: { value: TraceEvent[] }) => {
@@ -33,7 +36,7 @@ test("a recorded Android zoom-out paints without missing tiles", async () => {
     let elapsed: number;
     try {
       await page.evaluate(() => performance.mark("replay:start"));
-      elapsed = await replay(cdp, pinch, { x: before.left - pinch.wheel.left, y: before.top - pinch.wheel.top });
+      elapsed = await phase("trace", () => replay(cdp, pinch, { x: before.left - pinch.wheel.left, y: before.top - pinch.wheel.top }), remainingMs());
       await page.evaluate(() => performance.mark("replay:end"));
     } finally {
       await cdp.send("Tracing.end");

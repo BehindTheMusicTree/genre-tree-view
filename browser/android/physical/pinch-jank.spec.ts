@@ -68,13 +68,16 @@ test("recorded Android pinches keep their frames and commits", async () => {
   test.setTimeout(180_000);
   const info = test.info();
   const startScale = Number(pinchJank.view.split(",")[2]);
-  await withPhoneTab(pinchJank, "pinch-jank", async ({ serial, fingerprint, model, browser, page, cdp, state }) => {
-    await expect.poll(async () => Math.abs((await state()).scale - startScale)).toBeLessThan(0.005);
-    // Let the initial compositing and raster work settle before starting the capture.
-    await delay(1500);
-    const before = await state();
-    expect(Math.abs(before.width - pinchJank.wheel.width)).toBeLessThan(2);
-    expect(Math.abs(before.height - pinchJank.wheel.height)).toBeLessThan(2);
+  await withPhoneTab(pinchJank, "pinch-jank", async ({ serial, fingerprint, model, browser, page, cdp, state, phase, remainingMs }) => {
+    const before = await phase("readiness", async () => {
+      await expect.poll(async () => Math.abs((await state()).scale - startScale)).toBeLessThan(0.005);
+      // Let the initial compositing and raster work settle before starting the capture.
+      await delay(1500);
+      const settled = await state();
+      expect(Math.abs(settled.width - pinchJank.wheel.width)).toBeLessThan(2);
+      expect(Math.abs(settled.height - pinchJank.wheel.height)).toBeLessThan(2);
+      return settled;
+    }, 15_000);
     await page.evaluate(() => {
       for (const type of ["touchstart", "touchend", "touchcancel"]) {
         window.addEventListener(type, (event) => {
@@ -86,7 +89,7 @@ test("recorded Android pinches keep their frames and commits", async () => {
     });
 
     let elapsed = 0;
-    const { dataLossOccurred, events } = await traceStream(
+    const { dataLossOccurred, events } = await phase("trace", () => traceStream(
       cdp,
       CATEGORIES,
       (event) => event.name === "PipelineReporter" || event.name === COMMIT || event.name.startsWith("gesture:"),
@@ -95,7 +98,7 @@ test("recorded Android pinches keep their frames and commits", async () => {
         // The last touchEnd reaches a busy main thread late: wait for it before closing the trace.
         await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0))));
       },
-    );
+    ), remainingMs());
     const after = await state();
     const metrics = jankMetrics(events);
     const expectedGestures = pinchJank.events.filter(([, type]) => type === "touchEnd").length;
