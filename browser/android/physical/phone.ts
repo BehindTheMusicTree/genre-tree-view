@@ -114,9 +114,11 @@ export async function withPhoneTab(capture: TouchCapture, check: PhysicalCheck, 
           await closeBounded("page close", () => page.close());
         }
       } finally {
+        timer.freeze();
         await closeBounded("browser close", () => browser.close());
       }
     } finally {
+      timer.freeze();
       tunnels.release();
     }
   } catch (error) {
