@@ -1186,6 +1186,33 @@ describe("GenreTreeWheelRadialPopCore", () => {
       expect(chipFor(container, "Electronic")).toBeTruthy();
     });
 
+    it("keeps the expanded root's label at the same place when a scene boundary moves its chip, not on the chip's angle", () => {
+      const celticNodes = (withScene: boolean): GenreTreeNode[] => [
+        CENTER_NODE,
+        { id: "root-w", parentId: null, name: "World", itemCount: 4 },
+        { id: "w-a", parentId: "root-w", name: "Celtic", itemCount: 3 },
+        { id: "w-a-1", parentId: "w-a", name: "Underground", itemCount: 1, ...(withScene ? { scene: "underground" as const } : {}) },
+        { id: "w-a-2", parentId: "w-a", name: "Irish", itemCount: 1 },
+        { id: "w-a-3", parentId: "w-a", name: "Scottish", itemCount: 1 },
+        { id: "root-b", parentId: null, name: "Electronic", itemCount: 3 },
+        { id: "b-child", parentId: "root-b", name: "Techno", itemCount: 1 },
+      ];
+      const measure = (withScene: boolean) => {
+        const { container } = render(
+          <GenreTreeWheelRadialPopCore nodes={celticNodes(withScene)} collapsibleRootId="root-w" collapsibleRootCollapsed={false} />,
+        );
+        const label = d3.select<Element, { x: number; y: number }>(container.querySelector("#gtv-root-label-root-w")!).datum();
+        const [x, y] = nodeCoords(container, "w-a");
+        const result = { label: [label.x, label.y], celticDeg: (Math.atan2(y, x) * 180) / Math.PI };
+        cleanup();
+        return result;
+      };
+      const withScene = measure(true);
+      const withoutScene = measure(false);
+      expect(withScene.label).toEqual(withoutScene.label);
+      expect(Math.abs(withScene.celticDeg - withoutScene.celticDeg)).toBeGreaterThan(10);
+    });
+
     it("keeps every root drawn with an unknown id or an id that is not a top-level root", () => {
       const unknown = render(<GenreTreeWheelRadialPopCore nodes={WORLD_NODES} collapsibleRootId="missing" />).container;
       expect(unknown.querySelector("#group-w-a")).not.toBeNull();
