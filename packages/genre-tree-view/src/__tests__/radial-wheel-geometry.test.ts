@@ -329,6 +329,26 @@ describe("solveRingRadius", () => {
   });
 });
 
+describe("solveRingRadius evaluations", () => {
+  it("converges on the reciprocal demand within a few evaluations and the same precision", () => {
+    let calls = 0;
+    const radius = solveRingRadius((r) => {
+      calls++;
+      return (60 * 100) / r;
+    }, 300);
+    const exact = 6000 / (2 * Math.PI);
+    expect(calls).toBeLessThanOrEqual(7);
+    expect(radius).toBeGreaterThanOrEqual(exact);
+    expect(radius).toBeLessThan(exact + 1.01);
+  });
+
+  it("returns the measured fitting endpoint after one evaluation when the floor already fits", () => {
+    let calls = 0;
+    expect(solveRingRadius(() => (calls++, 1), 500)).toBe(500);
+    expect(calls).toBe(1);
+  });
+});
+
 describe("findSectorAtAngle", () => {
   const sectors = [
     { id: "a", center: 0, span: 90 },
