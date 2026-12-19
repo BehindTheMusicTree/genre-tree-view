@@ -562,6 +562,7 @@ export function renderRootLabels<E extends SVGElement>(
     .join("g")
     .attr("class", (d) => "gtv-root-label" + (d.muted ? " gtv-root-label--muted" : ""))
     .attr("id", (d) => "gtv-root-label-" + d.id)
+    .attr("data-gtv-root-id", (d) => (d.centered ? d.id : null))
     .attr("transform", (d) => `translate(${d.x}, ${d.y})`)
     .style("--gtv-node-fill", (d) => d.fill ?? TEXT_COLOR)
     .style("--gtv-node-hover-halo", (d) => svgLabelHalo(d.fill ?? TEXT_COLOR).stroke)

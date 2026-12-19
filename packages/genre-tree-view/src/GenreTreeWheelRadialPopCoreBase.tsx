@@ -130,8 +130,8 @@ export type WheelRadialPopCoreProps = Omit<GenreTreeProps, "nodes" | "rootColor"
   /** Id of a top-level root (World Music) whose subtree folds. Folded (the default): its chip and label
    * are drawn, its descendants are not. Unfolded: its chip is not drawn, its direct children sit on the
    * ring, and its name is drawn centered in its sector, clickable like its chip. Selecting or zooming
-   * into a descendant unfolds it; folding clears such a selection or zoom. Ignored when it isn't a
-   * top-level node of `nodes`. */
+   * into a descendant unfolds it; folding clears such a selection or zoom. Ignored unless it is a
+   * ring root: a top-level node of `nodes` other than the center ("Mainstream Pop"), which stays on the disc. */
   collapsibleRootId?: string;
   /** Controlled folded state. Pair it with `onCollapsibleRootCollapsedChange`; omit it to let the wheel
    * hold the state, seeded by `defaultCollapsibleRootCollapsed`. */
@@ -225,9 +225,10 @@ export function WheelRadialPopCoreCore({
     if (isFocusRejected) onFocusChange?.(null, "rejected");
     // eslint-disable-next-line react-hooks/exhaustive-deps -- report each rejected id once, not on every new callback identity
   }, [isFocusRejected, requestedFocusNodeId]);
-  // Only a top-level node can fold; any other id is ignored.
+  // Only a ring root can fold: a top-level node other than the center. Any other id is ignored.
+  const collapsibleRootNode = collapsibleRootId === undefined ? undefined : index.byId.get(collapsibleRootId);
   const collapsibleRootIdResolved =
-    collapsibleRootId !== undefined && index.byId.get(collapsibleRootId)?.parentId === null ? collapsibleRootId : undefined;
+    collapsibleRootNode?.parentId === null && collapsibleRootNode.name !== CENTER_NODE_NAME ? collapsibleRootId : undefined;
   // A selection or zoom inside the subtree unfolds it. The rising edge is handled during render, so the
   // first frame already shows the subtree; the flag clears when the consumer folds the root again.
   const collapsibleTargetActive =
@@ -1156,7 +1157,7 @@ export function WheelRadialPopCoreCore({
         const itemCount = rootItemCountById.get(group.root.id)!;
         if (group.root.id === hiddenRootIdResolved) {
           const { x, y } = getRadialPointOnCircle(
-            rootChipAngleByRootId.get(group.root.id) ?? 0,
+            rootAngleByRootId.get(group.root.id) ?? 0,
             collapsedRootLabelRadius(mainstreamCircleRadius, coreRootCircleRadius),
           );
           return {
@@ -1193,8 +1194,10 @@ export function WheelRadialPopCoreCore({
       .selectAll<SVGGElement, RootLabelDatum>("g.gtv-root-label")
       .on("click", (event, d) => {
         if (d.centered) {
+          // currentTarget is null once dispatch returns, so the deferred action needs the element now.
+          const label = event.currentTarget as SVGGElement;
           chipClickRef.current.schedule(
-            () => activateRootRef.current(d.id, event.currentTarget, event),
+            () => activateRootRef.current(d.id, label, event),
             () => focusOnNodeRef.current(d.id),
             d.id,
           );
@@ -1230,6 +1233,7 @@ export function WheelRadialPopCoreCore({
     svgCanvasRadius,
     mainstreamCircleRadius,
     rootChipAngleByRootId,
+    rootAngleByRootId,
     reparentingNodeId,
     centerSubtreeHierarchy,
     centerNodeColor,

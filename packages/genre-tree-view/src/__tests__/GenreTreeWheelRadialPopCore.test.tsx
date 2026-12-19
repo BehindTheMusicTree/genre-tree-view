@@ -1182,6 +1182,7 @@ describe("GenreTreeWheelRadialPopCore", () => {
       const label = container.querySelector("#gtv-root-label-root-w");
       expect(label).not.toBeNull();
       expect(d3.select<Element, { name: string; centered?: boolean }>(label!).datum()).toMatchObject({ name: "World", centered: true });
+      expect(label!.getAttribute("data-gtv-root-id")).toBe("root-w");
       expect(chipFor(container, "Electronic")).toBeTruthy();
     });
 
@@ -1191,6 +1192,22 @@ describe("GenreTreeWheelRadialPopCore", () => {
       cleanup();
       const child = render(<GenreTreeWheelRadialPopCore nodes={WORLD_NODES} collapsibleRootId="w-a" />).container;
       expect(child.querySelector("#group-w-a")).not.toBeNull();
+    });
+
+    it("never folds the center: a selection inside Mainstream Pop's subtree reports no unfold", () => {
+      const onCollapsibleRootCollapsedChange = vi.fn();
+      const nodes: GenreTreeNode[] = [...WORLD_NODES, { id: "pop-a", parentId: "pop", name: "Dance Pop", itemCount: 2, side: "core" }];
+      const { container } = render(
+        <GenreTreeWheelRadialPopCore
+          nodes={nodes}
+          collapsibleRootId="pop"
+          collapsibleRootCollapsed
+          selectedNodeId="pop-a"
+          onCollapsibleRootCollapsedChange={onCollapsibleRootCollapsedChange}
+        />,
+      );
+      expect(container.querySelector(".gtv-wheel-middle-circle")).not.toBeNull();
+      expect(onCollapsibleRootCollapsedChange).not.toHaveBeenCalled();
     });
 
     it("unfolds on a selection inside the subtree and reports the change once", () => {
