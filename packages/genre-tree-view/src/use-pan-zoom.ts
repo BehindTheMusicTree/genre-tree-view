@@ -55,7 +55,8 @@ export interface UsePanZoomOptions {
   selectedNodeId?: string | null;
   /** See GenreTreeProps.obscuredInset. Read when centering, so a change never re-centers. */
   obscuredInset?: ObscuredInset;
-  fitLabels?: (scale: number, view: PanZoomView, viewport: DOMRect) => Box | undefined;
+  /** Called once per fit solve; the returned function gives the label bounds at a candidate scale. */
+  createFitLabels?: (view: PanZoomView, viewport: DOMRect) => ((scale: number) => Box | undefined) | undefined;
   onViewportChange?: (viewport: GenreTreeViewport) => void;
   /** Called once when a double-tap pairs, so a node activation still pending from the first tap never fires. */
   cancelPendingActivation?: () => void;
@@ -688,7 +689,7 @@ export function usePanZoom(
         height: contentHeight,
       };
 
-      const fitLabels = options.fitLabels;
+      const createFitLabels = options.createFitLabels;
       const { scale: fitScale, bounds: fitBounds } = computeFitFrame(
         {
           x0: contentOriginX,
@@ -699,7 +700,7 @@ export function usePanZoom(
         viewportRect.width,
         viewportRect.height,
         ZOOM_FIT_PADDING,
-        fitLabels && ((scale) => fitLabels(scale, view, viewportRect)),
+        createFitLabels?.(view, viewportRect),
       );
 
       // Keep viewRef/minScaleRef current immediately so a wheel/pinch event firing right after
@@ -765,7 +766,7 @@ export function usePanZoom(
       commitView(!silent);
       return true;
     },
-    [viewportRef, commitView, options.frameKey, options.selectedNodeId, options.fitLabels],
+    [viewportRef, commitView, options.frameKey, options.selectedNodeId, options.createFitLabels],
   );
 
   // Tracks the eased "fly to" glide started by centerOnElement below — unlike zoomAnimationRef's
