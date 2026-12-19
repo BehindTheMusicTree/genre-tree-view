@@ -1,7 +1,7 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { usePanZoom } from "../use-pan-zoom";
-import { DEFAULT_VIEWPORT_CENTER_GUARD_MS, DOUBLE_CLICK_DELAY_MS, PAN_MIN_VISIBLE_PX, PAN_ZOOM_SETTLE_MS, ZOOM_FIT_PADDING, ZOOM_MAX_SCALE, ZOOM_MIN_SCALE, ZOOM_PINCH_SCALE_SPEED } from "../constants";
+import { DEFAULT_VIEWPORT_CENTER_GUARD_MS, DOUBLE_CLICK_DELAY_MS, DOUBLE_TAP_MAX_DISTANCE_PX, DOUBLE_TAP_MAX_TAP_MS, PAN_MIN_VISIBLE_PX, PAN_ZOOM_SETTLE_MS, ZOOM_FIT_PADDING, ZOOM_MAX_SCALE, ZOOM_MIN_SCALE, ZOOM_PINCH_SCALE_SPEED } from "../constants";
 import { computeFitScale } from "../zoom-pan";
 
 const WHEEL_TICK_DELTA = 4.000244140625;
@@ -1641,6 +1641,21 @@ describe("usePanZoom background double-tap zoom", () => {
     t.down(5, 200, 150);
     t.up(5, 200, 150);
     expect(await t.view()).toEqual({ panX: before.panX + 20, panY: before.panY, zoomScale: before.zoomScale });
+    t.cleanup();
+  });
+
+  it("a tap held past its maximum duration, or a second tap beyond the distance limit, does not zoom", async () => {
+    const t = setup();
+    t.down(1, 200, 150);
+    t.elapse(DOUBLE_TAP_MAX_TAP_MS + 1);
+    t.up(1, 200, 150);
+    t.elapse(100);
+    t.down(2, 200, 150);
+    t.up(2, 200, 150);
+    t.elapse(100);
+    t.down(3, 200 + DOUBLE_TAP_MAX_DISTANCE_PX + 1, 150);
+    t.up(3, 200 + DOUBLE_TAP_MAX_DISTANCE_PX + 1, 150);
+    expect(await t.view()).toEqual({ panX: 0, panY: 0, zoomScale: 1 });
     t.cleanup();
   });
 

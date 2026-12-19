@@ -190,7 +190,7 @@ pnpm workspace with two members:
   on click. `GenreTreeWheelRadialPopCore` (D3 nodes via
   `renderPopSubtree` and ring chips) fire it; the other renderers accept and ignore it.
 - **Gesture hit testing**: Labels and chips become draggable after 4 CSS pixels of movement;
-  background drags start on the first movement. Toolbar and floating controls remain actionable.
+  mouse background drags start on the first movement; touch background drags start after 4 CSS pixels. Toolbar and floating controls remain actionable.
   Recognized gestures suppress their pointer activation while preserving keyboard activation and
   the next independent tap. Content-start pinch resumes one-finger pan in `always` mode.
   A lone touch on background that stays within `TAP_MOVE_TOLERANCE_PX` is a tap; two such taps
