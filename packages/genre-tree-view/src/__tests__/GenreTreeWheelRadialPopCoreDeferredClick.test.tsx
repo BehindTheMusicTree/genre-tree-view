@@ -46,4 +46,17 @@ describe("GenreTreeWheelRadialPopCore deferred click on a centered label", () =>
     await new Promise((resolve) => setTimeout(resolve, DOUBLE_CLICK_DELAY_MS + 50));
     expect(onNodeClick).not.toHaveBeenCalled();
   });
+
+  it("ignores the deferred chip click when the consumer removed the root during the double-click window", async () => {
+    const onNodeClick = vi.fn();
+    const props = { collapsibleRootId: "root-w", onNodeClick };
+    const { container, rerender } = render(<GenreTreeWheelRadialPopCore nodes={NODES} {...props} />);
+    const chip = container.querySelector<HTMLElement>('[aria-label="World"]')!;
+    fireEvent.click(chip);
+    rerender(
+      <GenreTreeWheelRadialPopCore nodes={NODES.filter((node) => node.id !== "root-w" && node.id !== "w-a")} {...props} />,
+    );
+    await new Promise((resolve) => setTimeout(resolve, DOUBLE_CLICK_DELAY_MS + 50));
+    expect(onNodeClick).not.toHaveBeenCalled();
+  });
 });

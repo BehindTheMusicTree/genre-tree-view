@@ -1603,7 +1603,7 @@ export function WheelRadialPopCoreCore({
                         const chip = event.currentTarget;
                         const nativeEvent = event.nativeEvent;
                         activationClickRef.current.schedule(
-                          () => activateRoot(group.root.id, chip, nativeEvent),
+                          () => activateRootRef.current(group.root.id, chip, nativeEvent),
                           () => focusOnNode(group.root.id),
                           group.root.id,
                         );
