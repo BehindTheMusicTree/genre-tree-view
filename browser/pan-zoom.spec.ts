@@ -429,6 +429,7 @@ test("pen drag captures the pointer and commits without selecting a node", async
   await expect(page.locator(".gtv-gesture-shield")).toBeHidden();
   expect(new URL(page.url()).searchParams.get("genre")).toBeNull();
 });
+
 test("a single tap on a chip selects its node", async ({ page, context, isMobile }) => {
   test.skip(!isMobile, "CDP touch gesture");
   const cdp = await context.newCDPSession(page);

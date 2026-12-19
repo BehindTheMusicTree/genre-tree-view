@@ -1369,6 +1369,7 @@ export function WheelRadialPopCoreCore({
             <div className="gtv-wheel-chip-anchor">
               <button
                 ref={centerChipRef}
+                data-gtv-node-id={centerNode.id}
                 type="button"
                 className={[
                   "gtv-wheel-chip",
