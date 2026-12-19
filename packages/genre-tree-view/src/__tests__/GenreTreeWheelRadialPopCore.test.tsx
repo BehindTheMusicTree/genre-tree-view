@@ -19,7 +19,7 @@ import {
   POP_WEDGE_SPAN_DEGREES,
 } from "../pop-core-radial-layout";
 import { buildTreeHierarchyStructure } from "../NodeHelper";
-import { MUTED_SECTOR_FILL, NODE_DOT_MAX_RADIUS, NODE_LAYOUT_SLOT_RADIUS, LOW_DENSITY_DOT_MAX_RADIUS, POP_TREE_DEPTH_RADIAL_SPACING } from "../constants";
+import { MUTED_SECTOR_FILL, NODE_DOT_MAX_RADIUS, NODE_DOT_MIN_RADIUS, NODE_LAYOUT_SLOT_RADIUS, LOW_DENSITY_DOT_MAX_RADIUS, POP_TREE_DEPTH_RADIAL_SPACING } from "../constants";
 import type { GenreTreeNode } from "../types";
 import { stubBackdropLayout } from "./backdrop-test-utils";
 import { linkPathEndpoints } from "./link-path-test-utils";
@@ -848,6 +848,40 @@ describe("GenreTreeWheelRadialPopCore", () => {
     rectSpy.mockRestore();
   });
 
+  it("fit-to-frame also fits the placed pop labels when the origin reports a screen matrix", () => {
+    // jsdom has no getScreenCTM, so the label-aware fit only runs when the test stubs it. The labels
+    // can only enlarge the fitted content, so the label-aware scale never exceeds the plain one.
+    const measureFitScale = (screenMatrix: DOMMatrix | undefined) => {
+      const proto = SVGElement.prototype;
+      if (screenMatrix) Object.defineProperty(proto, "getScreenCTM", { configurable: true, value: () => screenMatrix });
+      try {
+        const { container, unmount } = render(<GenreTreeWheelRadialPopCore nodes={NODES_WITH_POP} />);
+        const wheelContainer = container.querySelector(".gtv-wheel-container") as HTMLElement;
+        const circle = container.querySelector(".gtv-wheel-circle") as HTMLElement;
+        const transformDiv = (container.querySelector(".gtv-wheel-stage") as HTMLElement).parentElement as HTMLElement;
+        const popGroup = container.querySelector(".gtv-wheel-pop-layer > g");
+        const rectSpy = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+          if (this === wheelContainer) return makeRect(0, 0, 800, 600);
+          if (this === circle) return makeRect(300, 200, 200, 200);
+          if (this === popGroup) return makeRect(0, 0, 2000, 2000);
+          return makeRect(0, 0, 0, 0);
+        });
+        fireEvent.click(container.querySelector('[aria-label="Fit to frame"]') as HTMLButtonElement);
+        const match = transformDiv.style.transform.match(/scale\(([^)]+)\)/)!;
+        rectSpy.mockRestore();
+        unmount();
+        return Number(match[1]);
+      } finally {
+        Reflect.deleteProperty(proto, "getScreenCTM");
+      }
+    };
+
+    const plainScale = measureFitScale(undefined);
+    const labelScale = measureFitScale({ e: 400, f: 300 } as DOMMatrix);
+    expect(labelScale).toBeGreaterThan(0);
+    expect(labelScale).toBeLessThanOrEqual(plainScale);
+  });
+
   it("reads a bounded number of rects across rerenders and zooms, whatever the node count", () => {
     // The fit measures the wheel circle and the pop group, not every node: rect reads must not grow with the tree.
     const bulk = Array.from({ length: 50 }, (_, i) => ({ id: `bulk-${i}`, parentId: "pop", name: `Bulk ${i}`, itemCount: 1 }));
@@ -1279,6 +1313,16 @@ describe("GenreTreeWheelRadialPopCore", () => {
       );
       expect(chipFor(container, "World").style.width).toBe(chipFor(container, "Rock").style.width);
       expect(chipFor(container, "Blues").style.width).not.toBe(chipFor(container, "Rock").style.width);
+    });
+
+    it("draws ring chips at the middle size when every itemCount is 0", () => {
+      const nodes = NODES_WITH_POP.map((node) => ({ ...node, itemCount: 0 }));
+      const { container } = render(
+        <GenreTreeWheelRadialPopCore nodes={nodes} focusNodeId="root-a" onFocusChange={vi.fn()} />,
+      );
+      // 10 nodes put the density cap at LOW_DENSITY_DOT_MAX_RADIUS; the middle of [NODE_DOT_MIN_RADIUS, cap] in area.
+      const midRadius = Math.sqrt((NODE_DOT_MIN_RADIUS ** 2 + LOW_DENSITY_DOT_MAX_RADIUS ** 2) / 2);
+      expect(parseFloat(chipFor(container, "Punk").style.width)).toBeCloseTo(2 * midRadius, 3);
     });
 
     it("resets an unzoomable focus via onFocusChange(null, \"rejected\") instead of throwing", () => {
