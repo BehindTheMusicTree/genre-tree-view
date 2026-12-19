@@ -243,6 +243,43 @@ describe("computeFitFrame", () => {
     });
   });
 
+  it("converges on a width-limited fixed-size label in a few label layouts", () => {
+    const content = { x0: 0, y0: 0, x1: 1000, y1: 1000 };
+    let calls = 0;
+    const { scale, bounds } = computeFitFrame(content, 320, 400, 40, (zoom) => {
+      calls++;
+      return { x0: 900, y0: 450, x1: 900 + 120 / zoom, y1: 550 };
+    });
+    // Exact solution: (900 + 120 / s) * s = 240, so s = 120 / 900.
+    expect(calls).toBeLessThanOrEqual(4);
+    expect(scale).toBeCloseTo(120 / 900, 3);
+    expect((bounds.x1 - bounds.x0) * scale).toBeLessThanOrEqual(240.24);
+  });
+
+  it("keeps the fitted label inside the viewport when a label appears only at some zooms", () => {
+    const content = { x0: 0, y0: 0, x1: 1000, y1: 1000 };
+    // Zoomed out below 0.2 the label is hidden; above it, the same fixed-size label overhangs.
+    const labelAt = (zoom: number) =>
+      zoom >= 0.2 ? { x0: 900, y0: 450, x1: 900 + 120 / zoom, y1: 550 } : undefined;
+    const { scale, bounds } = computeFitFrame(content, 320, 400, 40, labelAt);
+    const shown = labelAt(scale);
+    const right = shown ? shown.x1 : content.x1;
+    expect(Math.max(content.x1, right) * scale).toBeLessThanOrEqual(240.24);
+    expect(bounds.x1).toBeCloseTo(Math.max(content.x1, right));
+  });
+
+  it("fits a label that overhangs vertically, not only horizontally", () => {
+    const content = { x0: 0, y0: 0, x1: 1000, y1: 1000 };
+    const { scale, bounds } = computeFitFrame(content, 400, 320, 40, (zoom) => ({
+      x0: 450,
+      y0: 900,
+      x1: 550,
+      y1: 900 + 120 / zoom,
+    }));
+    expect((bounds.y1 - bounds.y0) * scale).toBeLessThanOrEqual(240.24);
+    expect(scale).toBeCloseTo(120 / 900, 3);
+  });
+
   it("bounds zoom-out when a fixed-size label cannot fit at any scale", () => {
     const content = { x0: 0, y0: 0, x1: 1000, y1: 1000 };
     const scales: number[] = [];
