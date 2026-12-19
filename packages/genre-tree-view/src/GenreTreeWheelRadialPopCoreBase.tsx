@@ -160,18 +160,10 @@ export function WheelRadialPopCoreCore({
   nodes,
   className,
   onRootSelect,
-  playingNodeId = null,
-  playState,
   reparentingNodeId = null,
-  onPlayPause,
-  onAddChild,
-  onRenameRequest,
-  onDeleteRequest,
-  onReparentRequest,
   onReparent,
   onNodeClick,
   onNodeHover,
-  additionalActions,
   onSelectedNodeChange,
   obscuredInset,
   onNodeStyleResolverChange,
@@ -369,6 +361,15 @@ export function WheelRadialPopCoreCore({
   const onNodeHoverRef = useRef(onNodeHover);
   useEffect(() => {
     onNodeHoverRef.current = onNodeHover;
+  });
+  // Same for the click and reparent handlers the D3 build calls: a fresh closure must not rebuild 18,934 rows.
+  const onNodeClickRef = useRef(onNodeClick);
+  useEffect(() => {
+    onNodeClickRef.current = onNodeClick;
+  });
+  const onReparentRef = useRef(onReparent);
+  useEffect(() => {
+    onReparentRef.current = onReparent;
   });
   const { zoomScale } = panZoom;
   const screenLabelsRef = useRef<SVGSVGElement>(null);
@@ -833,14 +834,9 @@ export function WheelRadialPopCoreCore({
           reparentingNodeId,
           reparentForbiddenIds,
           {
-            onPlayPause,
-            onAddChild,
-            onRenameRequest,
-            onDeleteRequest,
-            onReparentRequest,
             onReparentTargetSelect: (newParentId) => {
               if (reparentingNodeId)
-                void onReparent?.(reparentingNodeId, newParentId);
+                void onReparentRef.current?.(reparentingNodeId, newParentId);
             },
             onNodeClick: (data, event, clickedElement) => {
               centerOnElementRef.current(
@@ -852,13 +848,10 @@ export function WheelRadialPopCoreCore({
                 clickedElement,
                 viewportRef.current,
               );
-              onNodeClick?.(data, event);
+              onNodeClickRef.current?.(data, event);
             },
             onNodeDoubleClick: (data) => focusOnNodeRef.current(data.id),
             onNodeHover: (data) => onNodeHoverRef.current?.(data),
-            additionalActions,
-            playingNodeId,
-            playState,
           },
           wheelItemCountRange,
           {
@@ -913,14 +906,9 @@ export function WheelRadialPopCoreCore({
           reparentingNodeId,
           reparentForbiddenIds,
           {
-            onPlayPause,
-            onAddChild,
-            onRenameRequest,
-            onDeleteRequest,
-            onReparentRequest,
             onReparentTargetSelect: (newParentId) => {
               if (reparentingNodeId)
-                void onReparent?.(reparentingNodeId, newParentId);
+                void onReparentRef.current?.(reparentingNodeId, newParentId);
             },
             onNodeClick: (data, event, clickedElement) => {
               centerOnElementRef.current(
@@ -932,13 +920,10 @@ export function WheelRadialPopCoreCore({
                 clickedElement,
                 viewportRef.current,
               );
-              onNodeClick?.(data, event);
+              onNodeClickRef.current?.(data, event);
             },
             onNodeDoubleClick: (data) => focusOnNodeRef.current(data.id),
             onNodeHover: (data) => onNodeHoverRef.current?.(data),
-            additionalActions,
-            playingNodeId,
-            playState,
           },
           wheelItemCountRange,
           {
@@ -983,14 +968,9 @@ export function WheelRadialPopCoreCore({
         reparentingNodeId,
         reparentForbiddenIds,
         {
-          onPlayPause,
-          onAddChild,
-          onRenameRequest,
-          onDeleteRequest,
-          onReparentRequest,
           onReparentTargetSelect: (newParentId) => {
             if (reparentingNodeId)
-              void onReparent?.(reparentingNodeId, newParentId);
+              void onReparentRef.current?.(reparentingNodeId, newParentId);
           },
           onNodeClick: (data, event, clickedElement) => {
             centerOnElementRef.current(
@@ -1002,13 +982,10 @@ export function WheelRadialPopCoreCore({
               clickedElement,
               viewportRef.current,
             );
-            onNodeClick?.(data, event);
+            onNodeClickRef.current?.(data, event);
           },
           onNodeDoubleClick: (data) => focusOnNodeRef.current(data.id),
           onNodeHover: (data) => onNodeHoverRef.current?.(data),
-          additionalActions,
-          playingNodeId,
-          playState,
         },
         wheelItemCountRange,
         {
@@ -1089,16 +1066,6 @@ export function WheelRadialPopCoreCore({
     mainstreamCircleRadius,
     rootChipAngleByRootId,
     reparentingNodeId,
-    playingNodeId,
-    playState,
-    onPlayPause,
-    onAddChild,
-    onRenameRequest,
-    onDeleteRequest,
-    onReparentRequest,
-    onReparent,
-    onNodeClick,
-    additionalActions,
     centerSubtreeHierarchy,
     centerNodeColor,
     isCenterMainstream,
