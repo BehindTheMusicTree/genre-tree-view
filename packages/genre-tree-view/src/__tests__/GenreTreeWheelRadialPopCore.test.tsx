@@ -1141,7 +1141,7 @@ describe("GenreTreeWheelRadialPopCore", () => {
 
   });
 
-  describe("hiddenRootId", () => {
+  describe("collapsibleRootId", () => {
     const WORLD_NODES: GenreTreeNode[] = [
       CENTER_NODE,
       { id: "root-w", parentId: null, name: "World", itemCount: 4 },
@@ -1156,33 +1156,194 @@ describe("GenreTreeWheelRadialPopCore", () => {
       return parseFloat(wheel.style.getPropertyValue(name));
     };
 
-    it("draws no chip and no label for the hidden root, and keeps the other roots", () => {
-      const { container } = render(<GenreTreeWheelRadialPopCore nodes={WORLD_NODES} hiddenRootId="root-w" />);
-      expect(container.querySelector("#group-root-w")).toBeNull();
+    it("is folded by default: draws the root's chip and none of its descendants", () => {
+      const { container } = render(<GenreTreeWheelRadialPopCore nodes={WORLD_NODES} collapsibleRootId="root-w" />);
+      expect(chipFor(container, "World")).toBeTruthy();
+      expect(container.querySelector("#group-w-a")).toBeNull();
+      expect(container.querySelector("#group-w-a-child")).toBeNull();
       expect(chipFor(container, "Electronic")).toBeTruthy();
-      const labels = Array.from(container.querySelectorAll("g.gtv-root-label")).map(
-        (el) => d3.select<Element, { name: string }>(el).datum().name,
-      );
-      expect(labels).not.toContain("World");
-      expect(labels).toContain("Electronic");
     });
 
-    it("places the direct children of the hidden root on the ring, and their children one step out", () => {
-      const { container } = render(<GenreTreeWheelRadialPopCore nodes={WORLD_NODES} hiddenRootId="root-w" />);
+    it("unfolds when controlled as expanded: no chip, direct children on the ring, their children one step out", () => {
+      const { container } = render(
+        <GenreTreeWheelRadialPopCore nodes={WORLD_NODES} collapsibleRootId="root-w" collapsibleRootCollapsed={false} />,
+      );
+      expect(container.querySelector("#group-root-w")).toBeNull();
       const ring = wheelStyle(container, "--gtv-wheel-radius");
       expect(Math.hypot(...nodeCoords(container, "w-a"))).toBeCloseTo(ring, 1);
       expect(Math.hypot(...nodeCoords(container, "w-b"))).toBeCloseTo(ring, 1);
       expect(Math.hypot(...nodeCoords(container, "w-a-child"))).toBeCloseTo(ring + POP_TREE_DEPTH_RADIAL_SPACING, 1);
     });
 
-    it("keeps every root drawn without the prop or with an id that is not a ring root", () => {
+    it("draws the expanded root's name as a centered label, and keeps the other roots", () => {
+      const { container } = render(
+        <GenreTreeWheelRadialPopCore nodes={WORLD_NODES} collapsibleRootId="root-w" collapsibleRootCollapsed={false} />,
+      );
+      const label = container.querySelector("#gtv-root-label-root-w");
+      expect(label).not.toBeNull();
+      expect(d3.select<Element, { name: string; centered?: boolean }>(label!).datum()).toMatchObject({ name: "World", centered: true });
+      expect(chipFor(container, "Electronic")).toBeTruthy();
+    });
+
+    it("keeps every root drawn with an unknown id or an id that is not a top-level root", () => {
+      const unknown = render(<GenreTreeWheelRadialPopCore nodes={WORLD_NODES} collapsibleRootId="missing" />).container;
+      expect(unknown.querySelector("#group-w-a")).not.toBeNull();
+      cleanup();
+      const child = render(<GenreTreeWheelRadialPopCore nodes={WORLD_NODES} collapsibleRootId="w-a" />).container;
+      expect(child.querySelector("#group-w-a")).not.toBeNull();
+    });
+
+    it("unfolds on a selection inside the subtree and reports the change once", () => {
+      const onCollapsibleRootCollapsedChange = vi.fn();
+      const { container, rerender } = render(
+        <GenreTreeWheelRadialPopCore
+          nodes={WORLD_NODES}
+          collapsibleRootId="root-w"
+          collapsibleRootCollapsed
+          onCollapsibleRootCollapsedChange={onCollapsibleRootCollapsedChange}
+          selectedNodeId="w-a-child"
+          onSelectedNodeChange={vi.fn()}
+        />,
+      );
+      expect(container.querySelector("#group-w-a-child")).not.toBeNull();
+      expect(onCollapsibleRootCollapsedChange).toHaveBeenCalledTimes(1);
+      expect(onCollapsibleRootCollapsedChange).toHaveBeenCalledWith(false);
+      rerender(
+        <GenreTreeWheelRadialPopCore
+          nodes={WORLD_NODES}
+          collapsibleRootId="root-w"
+          collapsibleRootCollapsed
+          onCollapsibleRootCollapsedChange={onCollapsibleRootCollapsedChange}
+          selectedNodeId="w-a-child"
+          onSelectedNodeChange={vi.fn()}
+        />,
+      );
+      expect(onCollapsibleRootCollapsedChange).toHaveBeenCalledTimes(1);
+    });
+
+    it("stays folded when the selection is the root itself", () => {
+      const onCollapsibleRootCollapsedChange = vi.fn();
+      const { container } = render(
+        <GenreTreeWheelRadialPopCore
+          nodes={WORLD_NODES}
+          collapsibleRootId="root-w"
+          collapsibleRootCollapsed
+          onCollapsibleRootCollapsedChange={onCollapsibleRootCollapsedChange}
+          selectedNodeId="root-w"
+        />,
+      );
+      expect(container.querySelector("#group-w-a")).toBeNull();
+      expect(onCollapsibleRootCollapsedChange).not.toHaveBeenCalled();
+    });
+
+    it("unfolds on a focus inside the subtree", () => {
+      const onCollapsibleRootCollapsedChange = vi.fn();
+      render(
+        <GenreTreeWheelRadialPopCore
+          nodes={WORLD_NODES}
+          collapsibleRootId="root-w"
+          focusNodeId="w-a"
+          onFocusChange={vi.fn()}
+          onCollapsibleRootCollapsedChange={onCollapsibleRootCollapsedChange}
+        />,
+      );
+      expect(onCollapsibleRootCollapsedChange).toHaveBeenCalledWith(false);
+    });
+
+    it("clears a selected descendant on fold, with reason collapse, and leaves the root selected", () => {
+      const onSelectedNodeChange = vi.fn();
+      const { rerender } = render(
+        <GenreTreeWheelRadialPopCore
+          nodes={WORLD_NODES}
+          collapsibleRootId="root-w"
+          collapsibleRootCollapsed={false}
+          selectedNodeId="w-a"
+          onSelectedNodeChange={onSelectedNodeChange}
+        />,
+      );
+      expect(onSelectedNodeChange).not.toHaveBeenCalled();
+      rerender(
+        <GenreTreeWheelRadialPopCore
+          nodes={WORLD_NODES}
+          collapsibleRootId="root-w"
+          collapsibleRootCollapsed
+          selectedNodeId="w-a"
+          onSelectedNodeChange={onSelectedNodeChange}
+        />,
+      );
+      expect(onSelectedNodeChange).toHaveBeenCalledTimes(1);
+      expect(onSelectedNodeChange).toHaveBeenCalledWith(null, { reason: "collapse" });
+    });
+
+    it("clears a focused descendant on fold with onFocusChange(null, \"collapse\")", () => {
+      const onFocusChange = vi.fn();
+      const { rerender } = render(
+        <GenreTreeWheelRadialPopCore
+          nodes={WORLD_NODES}
+          collapsibleRootId="root-w"
+          collapsibleRootCollapsed={false}
+          focusNodeId="w-a"
+          onFocusChange={onFocusChange}
+        />,
+      );
+      rerender(
+        <GenreTreeWheelRadialPopCore
+          nodes={WORLD_NODES}
+          collapsibleRootId="root-w"
+          collapsibleRootCollapsed
+          focusNodeId="w-a"
+          onFocusChange={onFocusChange}
+        />,
+      );
+      expect(onFocusChange).toHaveBeenCalledWith(null, "collapse");
+    });
+
+    it("selects the root when its folded chip is clicked", () => {
+      const onSelectedNodeChange = vi.fn();
+      const onNodeClick = vi.fn();
+      const { container } = render(
+        <GenreTreeWheelRadialPopCore
+          nodes={WORLD_NODES}
+          collapsibleRootId="root-w"
+          onSelectedNodeChange={onSelectedNodeChange}
+          onNodeClick={onNodeClick}
+        />,
+      );
+      fireEvent.click(chipFor(container, "World"));
+      expect(onNodeClick).toHaveBeenCalledWith(expect.objectContaining({ id: "root-w" }), expect.anything());
+      expect(onSelectedNodeChange).toHaveBeenCalledWith(expect.objectContaining({ id: "root-w" }));
+    });
+
+    it("forwards clicks on the expanded root's centered label to the root", () => {
+      const onNodeClick = vi.fn();
+      const { container } = render(
+        <GenreTreeWheelRadialPopCore
+          nodes={WORLD_NODES}
+          collapsibleRootId="root-w"
+          collapsibleRootCollapsed={false}
+          onNodeClick={onNodeClick}
+        />,
+      );
+      const label = Array.from(container.querySelectorAll(".gtv-root-label text")).find((el) => el.textContent === "World")!;
+      fireEvent.click(label);
+      expect(onNodeClick).toHaveBeenCalledWith(expect.objectContaining({ id: "root-w" }), expect.anything());
+    });
+
+    it("keeps every root drawn with uncontrolled default expanded", () => {
+      const { container } = render(
+        <GenreTreeWheelRadialPopCore nodes={WORLD_NODES} collapsibleRootId="root-w" defaultCollapsibleRootCollapsed={false} />,
+      );
+      expect(container.querySelector("#group-root-w")).toBeNull();
+      expect(container.querySelector("#group-w-a")).not.toBeNull();
+    });
+
+    it("draws every root without the prop", () => {
       const plain = render(<GenreTreeWheelRadialPopCore nodes={WORLD_NODES} />).container;
       expect(plain.querySelector("#group-root-w")).not.toBeNull();
-      cleanup();
-      const unknown = render(<GenreTreeWheelRadialPopCore nodes={WORLD_NODES} hiddenRootId="missing" />).container;
-      expect(unknown.querySelector("#group-root-w")).not.toBeNull();
+      expect(plain.querySelector("#group-w-a")).not.toBeNull();
     });
   });
+
 
   describe("bottomRootId", () => {
     const normalized = (deg: number) => ((deg % 360) + 360) % 360;
