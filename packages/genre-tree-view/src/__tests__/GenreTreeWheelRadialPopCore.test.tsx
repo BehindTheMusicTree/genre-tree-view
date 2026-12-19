@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+// Pass-through spy: counts the label overlay's collision passes without changing them.
+vi.mock("../pop-core-radial-layout", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../pop-core-radial-layout")>();
+  return { ...actual, hideCollidingLabels: vi.fn(actual.hideCollidingLabels) };
+});
+
 vi.mock("../defer-click", () => ({
   createDeferredClick: () => ({
     schedule: (action: () => void) => action(),
@@ -13,6 +19,7 @@ import * as d3 from "d3";
 import {
   buildPopHierarchy,
   calculateMainstreamPopOuterCircleRadius,
+  hideCollidingLabels,
   calculatePopSubtreeRadialExtent,
   getRadialPointOnCircle,
   POP_SUBTREE_OUTER_MARGIN,
@@ -154,6 +161,14 @@ describe("GenreTreeWheelRadialPopCore", () => {
     // The center node's own dedicated chip renders it, so its own subtree layer must not draw a
     // second card for it.
     expect(container.querySelector(".gtv-wheel-center-sector #group-pop")).toBeFalsy();
+  });
+
+  // jsdom has no layout, so the fit leaves the view unchanged and this does not tell the pre-fit replay
+  // apart; it guards one collision pass per commit. The placement saving is measured on device (#554).
+  it("runs one screen-label collision pass per commit", () => {
+    vi.mocked(hideCollidingLabels).mockClear();
+    render(<GenreTreeWheelRadialPopCore nodes={NODES_WITH_POP} />);
+    expect(hideCollidingLabels).toHaveBeenCalledTimes(1);
   });
 
   // Ring roots without any pop branch, so popReachRequiredRadius drops out and only chip clearance
