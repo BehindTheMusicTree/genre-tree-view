@@ -290,4 +290,27 @@ describe("computeFitFrame", () => {
     expect(scale).toBeGreaterThanOrEqual(0.02);
     expect(Math.min(...scales)).toBe(scale);
   });
+
+  // Label overhang that is linear in 1/zoom predicts the fit exactly, so the speculative guess is
+  // accepted. These labels bend away from that model, so the guess must be verified and corrected.
+  it.each([
+    ["a label that grows faster than 1/zoom below the first fit", (zoom: number) => 120 / zoom + 400 * Math.max(0, 0.5 - zoom)],
+    ["a label that grows far faster than 1/zoom near the bottom of the search", (zoom: number) => 120 / zoom + 3000 * Math.max(0, 0.3 - zoom)],
+    ["a label that is hidden once zoom drops below the predicted scale", (zoom: number) => (zoom >= 0.15 ? 120 / zoom : 0)],
+    ["a label that grows slower than 1/zoom near the bottom of the search", (zoom: number) => 120 / zoom - 100 * Math.max(0, 0.3 - zoom)],
+  ])("fits %s inside the viewport", (_name, overhang) => {
+    const content = { x0: 0, y0: 0, x1: 1000, y1: 1000 };
+    let calls = 0;
+    const labelAt = (zoom: number) => {
+      calls++;
+      const width = overhang(zoom);
+      return width > 0 ? { x0: 900, y0: 450, x1: 900 + width, y1: 550 } : undefined;
+    };
+    const { scale, bounds } = computeFitFrame(content, 320, 400, 40, labelAt);
+    expect(scale).toBeGreaterThan(0);
+    expect(scale).toBeLessThanOrEqual(0.24);
+    // The search stops at its attempt cap, which can leave the steepest label up to 1% over the fit.
+    expect((bounds.x1 - bounds.x0) * scale).toBeLessThanOrEqual(240 * 1.01);
+    expect(calls).toBeLessThanOrEqual(12);
+  });
 });

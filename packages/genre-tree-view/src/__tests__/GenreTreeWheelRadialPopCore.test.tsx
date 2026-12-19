@@ -173,6 +173,31 @@ describe("GenreTreeWheelRadialPopCore", () => {
     expect(hideCollidingLabels).toHaveBeenCalledTimes(1);
   });
 
+  it("places the screen labels once, at the view the mount fit settles on, not at the pre-fit view", () => {
+    // The hold defers the first placement until the fit has run. Stubbed rects make the mount fit
+    // shrink the view, so a placement at the pre-fit scale would be a visible k != fitted k.
+    const rectFor = (el: Element) => {
+      if (el.matches(".gtv-wheel-container")) return makeRect(0, 0, 800, 600);
+      if (el.matches(".gtv-wheel-circle")) return makeRect(300, 200, 200, 200);
+      if (el.matches(".gtv-wheel-pop-layer > g")) return makeRect(0, 0, 2000, 2000);
+      return makeRect(0, 0, 0, 0);
+    };
+    const rectSpy = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      return rectFor(this);
+    });
+    vi.mocked(hideCollidingLabels).mockClear();
+    const { container } = render(<GenreTreeWheelRadialPopCore nodes={NODES_WITH_POP} />);
+    rectSpy.mockRestore();
+
+    const transformDiv = (container.querySelector(".gtv-wheel-stage") as HTMLElement).parentElement as HTMLElement;
+    const fittedScale = Number(transformDiv.style.transform.match(/scale\(([^)]+)\)/)?.[1]);
+    expect(fittedScale).toBeLessThan(0.5);
+
+    const calls = vi.mocked(hideCollidingLabels).mock.calls;
+    expect(calls).toHaveLength(1);
+    expect(calls[0][3]).toBeCloseTo(fittedScale, 6);
+  });
+
   // Ring roots without any pop branch, so popReachRequiredRadius drops out and only chip clearance
   // and the mainstream circle's overlap compete for coreRootCircleRadius.
   const NO_POP_NODES = NODES_WITH_POP.filter((node) => node.id !== "a-pop" && node.id !== "a-pop-child");
