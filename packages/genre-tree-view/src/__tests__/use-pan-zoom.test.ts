@@ -1644,6 +1644,22 @@ describe("usePanZoom background double-tap zoom", () => {
     t.cleanup();
   });
 
+  it("repeated tap pairs stop at the maximum zoom scale", async () => {
+    const t = setup();
+    let id = 1;
+    for (let pair = 0; pair < 8; pair++) {
+      t.down(id, 200, 150);
+      t.up(id, 200, 150);
+      t.elapse(100);
+      t.down(id + 1, 200, 150);
+      t.up(id + 1, 200, 150);
+      t.elapse(100);
+      id += 2;
+    }
+    expect((await t.view()).zoomScale).toBe(ZOOM_MAX_SCALE);
+    t.cleanup();
+  });
+
   it("a tap held past its maximum duration, or a second tap beyond the distance limit, does not zoom", async () => {
     const t = setup();
     t.down(1, 200, 150);
