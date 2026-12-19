@@ -896,7 +896,9 @@ export function WheelRadialPopCoreCore({
 
   // A root's chip click, shared with its centered label when the root has no chip.
   const activateRoot = (rootId: string, element: Element, nativeEvent: MouseEvent) => {
-    const root = index.byId.get(rootId)!;
+    // The deferred click runs after the double-click window: the consumer may have removed the root since.
+    const root = index.byId.get(rootId);
+    if (!root) return;
     panZoom.centerOnElement(element, ZOOM_FOCUS_SCALE);
     handleChipClick(rootId);
     if (!reparentingNodeId) {

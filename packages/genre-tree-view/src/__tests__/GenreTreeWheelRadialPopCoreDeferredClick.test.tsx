@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 import { GenreTreeWheelRadialPopCore } from "../GenreTreeWheelRadialPopCore";
-import { CENTER_NODE_NAME } from "../constants";
+import { CENTER_NODE_NAME, DOUBLE_CLICK_DELAY_MS } from "../constants";
 import type { GenreTreeNode } from "../types";
 
 // Deliberately no defer-click mock: the real timer runs the click after dispatch returns, as it does
@@ -32,5 +32,18 @@ describe("GenreTreeWheelRadialPopCore deferred click on a centered label", () =>
     fireEvent.click(label);
     await waitFor(() => expect(container.querySelector(".gtv-node--dimmed")).not.toBeNull());
     expect(onNodeClick).toHaveBeenCalledWith(expect.objectContaining({ id: "root-w" }), expect.anything());
+  });
+
+  it("ignores the deferred click when the consumer removed the root during the double-click window", async () => {
+    const onNodeClick = vi.fn();
+    const props = { collapsibleRootId: "root-w", collapsibleRootCollapsed: false, onNodeClick };
+    const { container, rerender } = render(<GenreTreeWheelRadialPopCore nodes={NODES} {...props} />);
+    const label = Array.from(container.querySelectorAll(".gtv-root-label text")).find((el) => el.textContent === "World")!;
+    fireEvent.click(label);
+    rerender(
+      <GenreTreeWheelRadialPopCore nodes={NODES.filter((node) => node.id !== "root-w" && node.id !== "w-a")} {...props} />,
+    );
+    await new Promise((resolve) => setTimeout(resolve, DOUBLE_CLICK_DELAY_MS + 50));
+    expect(onNodeClick).not.toHaveBeenCalled();
   });
 });
