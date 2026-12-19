@@ -112,7 +112,7 @@ export function mountRadialScreenLabels(
       owner: this,
       index: ordered.length,
       isRoot,
-      nodeId: isRoot ? undefined : (owner.datum() as d3.HierarchyNode<GenreTreeNode>).data.id,
+      nodeId: isRoot ? (owner.datum() as { id: string }).id : (owner.datum() as d3.HierarchyNode<GenreTreeNode>).data.id,
       rootId: owner.attr("data-gtv-root-id") ?? undefined,
       className: owner.attr("class"),
       style: owner.attr("style"),

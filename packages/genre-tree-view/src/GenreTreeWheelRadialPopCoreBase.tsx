@@ -401,7 +401,15 @@ export function WheelRadialPopCoreCore({
       return { x0: x + bounds.x0, y0: y + bounds.y0, x1: x + bounds.x1, y1: y + bounds.y1 };
     };
   }, [wheelItemCountRange]);
-  const panZoom = usePanZoom(viewportRef, wheelZoom, stageRef, { defaultViewport, viewportRestore, selectedNodeId: selectedNodeId, obscuredInset, onViewportChange, createFitLabels, frameKey: viewportFrame });
+  // One deferred click for every node activation (chips, dots, labels), so a tap on a node pending
+  // its selection can be cancelled by a double-tap on another node or the background. Double-click
+  // mirrors the info panel's "Zoom in" button.
+  const activationClickRef = useRef(createDeferredClick());
+  useEffect(() => {
+    const deferred = activationClickRef.current;
+    return deferred.cancel;
+  }, []);
+  const panZoom = usePanZoom(viewportRef, wheelZoom, stageRef, { defaultViewport, viewportRestore, selectedNodeId: selectedNodeId, obscuredInset, onViewportChange, createFitLabels, frameKey: viewportFrame, cancelPendingActivation: () => activationClickRef.current.cancel() });
   // Shared across every mounted sector (ring roots' pop/core branches, and the center subtree) —
   // exactly one hook instance for the whole component instance, so only one panel is ever open at
   // a time regardless of which sector's node was clicked.
@@ -441,14 +449,8 @@ export function WheelRadialPopCoreCore({
   useEffect(() => {
     showNodeInfoRef.current = showNodeInfo;
   });
-  // Double-click mirrors the info panel's "Zoom in" button.
-  const chipClickRef = useRef(createDeferredClick());
-  useEffect(() => {
-    const deferred = chipClickRef.current;
-    return deferred.cancel;
-  }, []);
   const focusOnNode = (id: string) => {
-    chipClickRef.current.cancel();
+    activationClickRef.current.cancel();
     if (!onFocusChange || reparentingNodeId || id === focusNodeId || !isZoomableNode(nodes, id)) return;
     closeNodeInfo();
     onFocusChange(id, "zoom-in");
@@ -988,6 +990,7 @@ export function WheelRadialPopCoreCore({
             },
             onNodeDoubleClick: (data) => focusOnNodeRef.current(data.id),
             onNodeHover: (data) => onNodeHoverRef.current?.(data),
+            deferredClick: activationClickRef.current,
           },
           wheelItemCountRange,
           {
@@ -1061,6 +1064,7 @@ export function WheelRadialPopCoreCore({
             },
             onNodeDoubleClick: (data) => focusOnNodeRef.current(data.id),
             onNodeHover: (data) => onNodeHoverRef.current?.(data),
+            deferredClick: activationClickRef.current,
           },
           wheelItemCountRange,
           {
@@ -1123,6 +1127,7 @@ export function WheelRadialPopCoreCore({
           },
           onNodeDoubleClick: (data) => focusOnNodeRef.current(data.id),
           onNodeHover: (data) => onNodeHoverRef.current?.(data),
+          deferredClick: activationClickRef.current,
         },
         wheelItemCountRange,
         {
@@ -1196,7 +1201,7 @@ export function WheelRadialPopCoreCore({
         if (d.centered) {
           // currentTarget is null once dispatch returns, so the deferred action needs the element now.
           const label = event.currentTarget as SVGGElement;
-          chipClickRef.current.schedule(
+          activationClickRef.current.schedule(
             () => activateRootRef.current(d.id, label, event),
             () => focusOnNodeRef.current(d.id),
             d.id,
@@ -1209,7 +1214,7 @@ export function WheelRadialPopCoreCore({
             : viewportRef.current?.querySelector<HTMLButtonElement>(`#group-${CSS.escape(d.id)}`);
         chip?.click();
       })
-      .on("dblclick", (_event, d) => chipClickRef.current.doubleClick(() => focusOnNodeRef.current(d.id)));
+      .on("dblclick", (_event, d) => activationClickRef.current.doubleClick(() => focusOnNodeRef.current(d.id)));
     originGroupRef.current = originGroup.node();
     const unmountLabels = mountRadialScreenLabels(originGroup, screenLabelsRef.current, wheelItemCountRange, subscribeView);
     return () => {
@@ -1510,6 +1515,7 @@ export function WheelRadialPopCoreCore({
             <div className="gtv-wheel-chip-anchor">
               <button
                 ref={centerChipRef}
+                data-gtv-node-id={centerNode.id}
                 type="button"
                 className={[
                   "gtv-wheel-chip",
@@ -1533,7 +1539,7 @@ export function WheelRadialPopCoreCore({
                 onClick={(event) => {
                   const chip = event.currentTarget;
                   const nativeEvent = event.nativeEvent;
-                  chipClickRef.current.schedule(() => {
+                  activationClickRef.current.schedule(() => {
                     panZoom.centerOnElement(
                       chip,
                       ZOOM_FOCUS_SCALE,
@@ -1544,7 +1550,7 @@ export function WheelRadialPopCoreCore({
                     }
                   }, () => focusOnNode(centerNode.id), centerNode.id);
                 }}
-                onDoubleClick={() => chipClickRef.current.doubleClick(() => focusOnNode(centerNode.id))}
+                onDoubleClick={() => activationClickRef.current.doubleClick(() => focusOnNode(centerNode.id))}
                 aria-label={centerNode.name}
               />
             </div>
@@ -1593,13 +1599,14 @@ export function WheelRadialPopCoreCore({
                       onPointerEnter={() => onNodeHover?.(root)}
                       onClick={(event) => {
                         const chip = event.currentTarget;
-                        chipClickRef.current.schedule(
-                          () => activateRoot(group.root.id, chip, event.nativeEvent),
+                        const nativeEvent = event.nativeEvent;
+                        activationClickRef.current.schedule(
+                          () => activateRoot(group.root.id, chip, nativeEvent),
                           () => focusOnNode(group.root.id),
                           group.root.id,
                         );
                       }}
-                      onDoubleClick={() => chipClickRef.current.doubleClick(() => focusOnNode(group.root.id))}
+                      onDoubleClick={() => activationClickRef.current.doubleClick(() => focusOnNode(group.root.id))}
                     />
                   </div>
                 </div>
