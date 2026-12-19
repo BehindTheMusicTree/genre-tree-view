@@ -127,7 +127,8 @@ pnpm workspace with two members:
     rule for which nodes may be that focus (any node with children and at most one pop child).
     `GenreTreeWheelRadialPopCoreBase.tsx` offers "Zoom in" on every zoomable node's info panel (which stays open on the zoomed node),
     the same zoom on a node or chip double-click — or double-tap, which `defer-click.ts` detects itself as a second
-    click on the same target within `DOUBLE_CLICK_DELAY_MS`, since touch browsers don't reliably fire `dblclick` — and,
+    click on the same target within `DOUBLE_CLICK_DELAY_MS`, since touch browsers don't reliably fire `dblclick`; pop-core
+    shares one deferred click across chips, dots and labels, so a click on one node cancels another node's pending click, and,
     while focused, the `@behindthemusictree/ui` `Breadcrumb` (placed by `.gtv-wheel-breadcrumb`): one top-centre trail
     (bottom-left in narrow containers) of a Home crumb, every zoomable ancestor view (the middle collapses behind "…" past
     three) and the current view, which opens its info panel. A selection outside the current frame refocuses on its top-level root (the whole tree
@@ -147,7 +148,7 @@ pnpm workspace with two members:
     `pop-core-radial-layout.ts`'s `renderPopSubtree`, so both a root's core branch and its pop
     branch share the same node/link DOM construction and only differ in the layout math that
     produces each node's angle/radius.
-  - `hiddenRootId` (`GenreTreeWheelRadialPopCore` only): does not draw one ring root (World Music in the regional fixture): no chip, no label, no link. Its direct children sit on the ring as the top of their core branches. Ignored when it isn't one of the ring's roots. It can still be the initial top root or a selected node: selecting it draws nothing, so consumers reacting to `onRootSelect` should ignore it. Its pop branches, if any, are drawn without a link origin; the regional fixture has none. The region label is not shown over its sector, since it has no chip to anchor to.
+  - `collapsibleRootId` (`GenreTreeWheelRadialPopCore` only): a ring root (a top-level root such as World Music in the regional fixture, never the center "Mainstream Pop") that folds. Folded (default, `collapsibleRootCollapsed` true; uncontrolled seeded by `defaultCollapsibleRootCollapsed`): its chip and label are drawn, its descendants are not. Expanded: no chip; its direct children sit on the ring as the top of their core branches, its descendants one step out, and its name is drawn as a label centered in its sector (`centered` in `RootLabelDatum`, `data-gtv-root-id`, `id="gtv-root-label-<id>"`, no dot obstacle), clickable like the chip (`onNodeClick`/selection; the consumer owns the fold button). A selection or a focus inside the subtree expands it automatically (read from the `selectedNodeId`/`focusNodeId` props, not the panel) and reports it through `onCollapsibleRootCollapsedChange(false)` only when it was folded. Folding clears a selected descendant with `onSelectedNodeChange(null, { reason: "collapse" })` and a focused one with `onFocusChange(null, "collapse")`. Ignored when it isn't a top-level root of `nodes`. Descendants keep their sizes: only the ring is projected (`withoutRootDescendants`), the layout stays on the full tree.
   - `bottomRootId` (`GenreTreeWheelRadialPopCore` only): anchors one ring root's sector at 180deg (`computeRadialLayout(…, bottomIndex, BOTTOM_ANGLE)`); its chip clicks still fire `onRootSelect` but never rotate the ring, and its chip stays on the sector bisector (`chipOffsetDeg: 0`). An id that is not a ring root keeps the default landing at 90deg.
   - `GenreTreeNode.scene`: `GenreTreeWheelRadialPopCoreBase` draws an `"underground"` node and its descendants in a darker shade (`shadeSurface`, `UNDERGROUND_DARKEN_RATIO`); its zone (`gtv-wheel-scene-sector`, `SCENE_SECTOR_OUTER_RADIUS`) out to the wheel's edge is juxtaposed with, not layered over, the root's sector: `WheelBackdrop` cuts it out of the sector path (evenodd, span bounded by `clampSpanToSector`) and fills it with one color, `getSceneWashFill`; a muted root gives every zone `MUTED_SECTOR_FILL`, so all muted areas share one grey; a parent whose children switch between an underground subtree and a non-underground one is placed on that zone boundary (`sceneBoundaryAnchor`, used by `measureWedge` and `layoutWedge` only for core wedges via `anchorOnSceneBoundaries`; pop hierarchies draw no zones), the edge `computeUndergroundSceneSpans` draws; a root with a single core branch whose top node sits on such a boundary (the first branching node, `hasSceneBoundary`) moves its chip onto that edge (`computeRootChipOffsetDegrees`, clamped only by its sector), and its pop wedge follows that axis only as far as its measured need allows (`computeRootWedgeAxes`), so pop nodes are never crowded.
 - **Layout vs. size metric**: radial layouts (wedge measurement, ring radius, root sectors, positions) depend on tree topology only, every node reserving the fixed `NODE_LAYOUT_SLOT_RADIUS`. `itemCount` drives rendering only (dot radius, fonts, border widths, label rank), so switching the size metric never moves nodes. A root with `forceMaxRootRadius` is drawn at the largest dot size while keeping its own `itemCount` for labels and info panels.
@@ -158,7 +159,7 @@ pnpm workspace with two members:
   top-level renderer owns one `useNodeInfoPanel({ selectedNodeId, onSelectedNodeChange })` instance
   (`use-node-info-panel.ts`), so a click, a controlled
   `selectedNodeId` or a cleared one (`null`/`undefined`) drives selection, and `onSelectedNodeChange`
-  fires only for user actions — a controlled selection never echoes back. The pop-core wheel drops a
+  fires only for user actions — a controlled selection never echoes back — except the wheel clearing a selection inside a folded `collapsibleRootId`, which passes `{ reason: "collapse" }` as second argument (`SelectedNodeChangeDetails`). The pop-core wheel drops a
   selection whose node isn't drawn in the current focus frame.
   The detail panel is the single `DetailPanel` shell from `@behindthemusictree/ui`, mounted by the host
   as a sibling of the tree. Two contracts connect them:
@@ -193,10 +194,13 @@ pnpm workspace with two members:
   mouse background drags start on the first movement; touch background drags start after 4 CSS pixels. Toolbar and floating controls remain actionable.
   Recognized gestures suppress their pointer activation while preserving keyboard activation and
   the next independent tap. Content-start pinch resumes one-finger pan in `always` mode.
-  A lone touch on background that stays within `TAP_MOVE_TOLERANCE_PX` is a tap; two such taps
+  A lone touch that stays within `TAP_MOVE_TOLERANCE_PX` is a tap, on background or on a node. Two such taps
   within `DOUBLE_CLICK_DELAY_MS` and `DOUBLE_TAP_MAX_DISTANCE_PX` zoom in by `DOUBLE_TAP_ZOOM_FACTOR`
-  around the second release (touch browsers don't reliably fire `dblclick`). Nodes and chips keep their
-  own double-tap (`defer-click.ts`); any other input cancels a pending tap.
+  around the second release, whatever they landed on (touch browsers don't reliably fire `dblclick`); the
+  pair activates no node: the first tap's pending click is cancelled when the second touch starts
+  (`cancelPendingActivation`), and the second click is suppressed. Two taps on the same node are that
+  node's own double-tap (`defer-click.ts`) and neither zoom nor pair. Renderers that select on a first
+  node tap still select at once; a second tap on another node within the window also pairs, zooming and swallowing its click. Any other input cancels a pending tap.
   `usePanZoom` captures moving drag/pinch pointers on the viewport,
   transferring implicit touch capture away from nodes only when a gesture moves. Taps retain
   their normal targets. A single viewport-sized sibling shield blocks tree hover during gestures
