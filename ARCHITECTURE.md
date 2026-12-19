@@ -193,6 +193,10 @@ pnpm workspace with two members:
   background drags start on the first movement. Toolbar and floating controls remain actionable.
   Recognized gestures suppress their pointer activation while preserving keyboard activation and
   the next independent tap. Content-start pinch resumes one-finger pan in `always` mode.
+  A lone touch on background that stays within `TAP_MOVE_TOLERANCE_PX` is a tap; two such taps
+  within `DOUBLE_CLICK_DELAY_MS` and `DOUBLE_TAP_MAX_DISTANCE_PX` zoom in by `DOUBLE_TAP_ZOOM_FACTOR`
+  around the second release (touch browsers don't reliably fire `dblclick`). Nodes and chips keep their
+  own double-tap (`defer-click.ts`); any other input cancels a pending tap.
   `usePanZoom` captures moving drag/pinch pointers on the viewport,
   transferring implicit touch capture away from nodes only when a gesture moves. Taps retain
   their normal targets. A single viewport-sized sibling shield blocks tree hover during gestures
