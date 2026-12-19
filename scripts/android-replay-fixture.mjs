@@ -33,3 +33,8 @@ export function legacyFixtureRequested(env) {
   if (env.ANDROID_REPLAY_QUALIFY !== "1") throw new Error("ANDROID_REPLAY_LEGACY_BASELINE is only valid while qualifying (ANDROID_REPLAY_QUALIFY=1)");
   return true;
 }
+
+/** Throws unless the legacy baseline serves the control fixture blob that main serves. */
+export function assertLegacyFixtureMatches(commit, legacyBlob, controlBlob) {
+  if (legacyBlob !== controlBlob) throw new Error(`${commit.slice(0, 12)} serves a different fixture than main (${LEGACY_FIXTURE_PATH} is not ${CONTROL_FIXTURE_PATH}); it cannot be qualified`);
+}

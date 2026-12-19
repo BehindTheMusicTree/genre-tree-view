@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { LEGACY_FIXTURE_BASELINES, isLegacyBaseline, legacyFixtureRequested, replayEnv } from "./android-replay-fixture.mjs";
+import { LEGACY_FIXTURE_BASELINES, assertLegacyFixtureMatches, isLegacyBaseline, legacyFixtureRequested, replayEnv } from "./android-replay-fixture.mjs";
 
 const validated = JSON.parse(readFileSync(new URL("../browser/android/physical/validated-devices.json", import.meta.url), "utf8"));
 const base = { PATH: "/bin" };
@@ -38,4 +38,9 @@ test("the spec accepts the legacy flag only while qualifying", () => {
   assert.equal(legacyFixtureRequested({ ANDROID_REPLAY_QUALIFY: "1", ANDROID_REPLAY_LEGACY_BASELINE: "1" }), true);
   assert.throws(() => legacyFixtureRequested({ ANDROID_REPLAY_LEGACY_BASELINE: "1" }), /only valid while qualifying/);
   assert.throws(() => legacyFixtureRequested({ ANDROID_REPLAY_QUALIFY: "1", ANDROID_REPLAY_LEGACY_BASELINE: "yes" }), /must be "1"/);
+});
+
+test("a legacy baseline whose fixture differs from main is rejected", () => {
+  assert.doesNotThrow(() => assertLegacyFixtureMatches("c".repeat(40), "abc", "abc"));
+  assert.throws(() => assertLegacyFixtureMatches("c".repeat(40), "abc", "def"), /serves a different fixture than main/);
 });

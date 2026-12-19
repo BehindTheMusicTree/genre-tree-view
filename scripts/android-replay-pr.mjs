@@ -17,7 +17,7 @@ import { join } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { confirmationMode, parseArgs } from "./android-replay-confirm.mjs";
 import { CHECKS, VALIDATED, outcomeOf, parseEnvelope, validatedModels } from "./android-replay-evidence.mjs";
-import { CONTROL_FIXTURE_PATH, LEGACY_FIXTURE_PATH, isLegacyBaseline, replayEnv } from "./android-replay-fixture.mjs";
+import { CONTROL_FIXTURE_PATH, LEGACY_FIXTURE_PATH, assertLegacyFixtureMatches, isLegacyBaseline, replayEnv } from "./android-replay-fixture.mjs";
 
 const REPO = "BehindTheMusicTree/genre-tree-view";
 const SENSITIVE = /(^|\/)(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|\.npmrc|\.nvmrc|[^/]*\.config\.[cm]?[jt]s)$|^scripts\/|^browser\/|^patches\/|^\.pnpmfile\.[cm]?js$|^\.github\//;
@@ -124,7 +124,7 @@ async function qualify(model, checks) {
       // The legacy baseline must serve the same control data as main, or its measurement would not be comparable.
       const legacy = git("rev-parse", `${commit}:${LEGACY_FIXTURE_PATH}`);
       const control = git("rev-parse", `origin/main:${CONTROL_FIXTURE_PATH}`);
-      if (legacy !== control) fail(`${commit.slice(0, 12)} serves a different fixture than main (${LEGACY_FIXTURE_PATH} is not ${CONTROL_FIXTURE_PATH}); it cannot be qualified`);
+      assertLegacyFixtureMatches(commit, legacy, control);
     }
     console.log(`\nQualifying ${model} for ${name}: ${runs} replays of ${commit.slice(0, 12)}, where #${issue} is known to show it.`);
     const values = await withBuild(commit, async (dist) => {
