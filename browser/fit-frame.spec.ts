@@ -23,10 +23,10 @@ for (const renderer of ["Genre wheel (radial, pop/core)", "Genre wheel (radial)"
     if (renderer === "Genre wheel (radial, pop/core)") {
       await info.attach("initial-fit", { body: await viewport.screenshot(), contentType: "image/png" });
     }
+    const cdp = touchPanOnly ? await context.newCDPSession(page) : undefined;
     for (let cycle = 0; cycle < 2; cycle++) {
-      if (touchPanOnly) {
+      if (cdp) {
         await expect(viewport.getByRole("button", { name: "Zoom in", exact: true })).toHaveCount(0);
-        const cdp = await context.newCDPSession(page);
         // A point on the viewport background: no node, label, chip or control under the finger.
         const point = await viewport.evaluate((element) => {
           const r = element.getBoundingClientRect();
