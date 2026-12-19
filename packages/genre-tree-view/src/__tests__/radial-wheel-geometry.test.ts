@@ -327,6 +327,22 @@ describe("solveRingRadius", () => {
     expect(radius).toBeGreaterThanOrEqual(6000 / (2 * Math.PI));
     expect(radius).toBeLessThan(6000 / (2 * Math.PI) + 1.01);
   });
+
+  // The radius fits, and one unit below it does not. Both demand shapes below are monotone.
+  const expectSmallestFit = (demand: (r: number) => number, radius: number) => {
+    expect(demand(radius)).toBeLessThanOrEqual(2 * Math.PI);
+    expect(demand(radius - 1)).toBeGreaterThan(2 * Math.PI);
+  };
+
+  it("finds the smallest fit when demand falls slower than 1/radius", () => {
+    const demand = (r: number) => 200 / Math.sqrt(r);
+    expectSmallestFit(demand, solveRingRadius(demand, 300));
+  });
+
+  it("finds the smallest fit when demand falls faster than 1/radius", () => {
+    const demand = (r: number) => (6000 * 1000) / (r * r);
+    expectSmallestFit(demand, solveRingRadius(demand, 300));
+  });
 });
 
 describe("solveRingRadius evaluations", () => {
