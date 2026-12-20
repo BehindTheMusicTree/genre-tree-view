@@ -14,6 +14,9 @@ import fixtureJson from "../__tests__/fixtures/genre-tree.json";
 
 const fixture = fixtureJson as GenreTreeNode[];
 
+// Instrumented CI runs exceed Vitest's default 60s per test.
+const BENCH_TEST_TIMEOUT_MS = 300_000;
+
 const childrenByParent = new Map<string | null, GenreTreeNode[]>();
 for (const node of fixture) {
   const siblings = childrenByParent.get(node.parentId) ?? [];
@@ -61,10 +64,10 @@ test(`pop-core on the largest fixture root (${largestSubtree.length} nodes)`, as
   await bench("hideCollidingLabels at zoom 3", () => {
     hideCollidingLabels(d3, svg, range, 3);
   }).run();
-});
+}, BENCH_TEST_TIMEOUT_MS);
 
 test(`core on the largest fixture root's largest child (${largestCoreSubtree.length} nodes)`, async ({ bench }) => {
   await bench("buildCoreHierarchy + computeCoreRadialLayout", () => {
     computeCoreRadialLayout(d3, buildCoreHierarchy(d3, largestCoreSubtree), 0, 200, 1000, POP_TREE_DEPTH_RADIAL_SPACING);
   }).run();
-});
+}, BENCH_TEST_TIMEOUT_MS);
