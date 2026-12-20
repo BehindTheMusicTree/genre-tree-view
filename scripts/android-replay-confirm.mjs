@@ -46,6 +46,8 @@ const DEPENDABOT_COMMITTER = "dependabot[bot]";
 const DEPENDENCY_SECTIONS = ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"];
 // Root and workspace manifests only: a bump of another package.json is not what this check covers.
 const MANIFEST = /^(?:(?:apps|packages)\/[^/]+\/)?package\.json$/;
+// A registry version or range only: no alias (`npm:`), git, URL, `file:` or `link:` source, which would fetch code elsewhere.
+const REGISTRY_VERSION = /^[\^~]?\d+(\.\d+){0,2}(-[0-9A-Za-z.-]+)?$/;
 
 const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 
@@ -71,7 +73,9 @@ export function isDependencyOnlyManifestChange(baseText, headText) {
     if (names.slice().sort().join("\0") !== Object.keys(after).slice().sort().join("\0")) return false;
     for (const name of names) {
       if (typeof before[name] !== "string" || typeof after[name] !== "string") return false;
-      if (before[name] !== after[name]) changed = true;
+      if (before[name] === after[name]) continue;
+      if (!REGISTRY_VERSION.test(after[name])) return false;
+      changed = true;
     }
   }
   return changed;

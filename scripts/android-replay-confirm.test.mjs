@@ -75,6 +75,12 @@ test("isDependencyOnlyManifestChange accepts version-only bumps of existing depe
   assert.equal(isDependencyOnlyManifestChange(base, '[]'), false);
   assert.equal(isDependencyOnlyManifestChange(base, '{"name":"p","dependencies":{"a":"1.1.0"},"devDependencies":{"c":"3"}}'), false);
   assert.equal(isDependencyOnlyManifestChange(base, '{"name":"p","dependencies":{"a":{"version":"1.1.0"},"b":"2"},"devDependencies":{"c":"3"}}'), false);
+  for (const spec of ["npm:evil@1.0.0", "github:evil/vite", "https://evil.example/vite.tgz", "file:../../x", "link:/tmp/x", "workspace:*", "catalog:"]) {
+    assert.equal(isDependencyOnlyManifestChange(base, `{"name":"p","dependencies":{"a":"${spec}","b":"2"},"devDependencies":{"c":"3"}}`), false, spec);
+  }
+  // An unchanged non-registry value (workspace link) is not a fetch: only the changed version is checked.
+  const workspaceBase = '{"name":"p","dependencies":{"@btmt/ui":"workspace:*","a":"1.0.0"}}';
+  assert.equal(isDependencyOnlyManifestChange(workspaceBase, '{"name":"p","dependencies":{"@btmt/ui":"workspace:*","a":"1.1.0"}}'), true);
 });
 
 test("--confirm covers a verified Dependabot dependency bump at that head", () => {

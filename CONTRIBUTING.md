@@ -218,7 +218,7 @@ asks you to type the head commit after review. `--confirm <SHA>` (at least its f
 12 characters) replaces the prompt, for a shell without a terminal or an agent replaying
 its own PR, but only for a branch of this repository whose PR and commits (author
 and committer) all belong to the GitHub account running the replay (GitHub's own
-`web-flow` committer, used by "Update branch", is accepted). A Dependabot PR of this repository is covered too, when every commit is verified and by `dependabot[bot]` (committed by it or by `web-flow`) and its diff only changes `pnpm-lock.yaml` and the version strings of existing dependencies in root or workspace `package.json` files; any other diff needs the typed confirmation. Any other PR
+`web-flow` committer, used by "Update branch", is accepted). A Dependabot PR of this repository is covered too, when every commit is verified and by `dependabot[bot]` (committed by it or by `web-flow`) and its diff only changes the registry version ranges of existing dependencies in root or workspace `package.json` files and `pnpm-lock.yaml`; any other diff needs the typed confirmation. The lockfile is not inspected beyond `pnpm install --frozen-lockfile`: the check relies on the verified Dependabot commits. Any other PR
 needs the typed confirmation, and without a terminal the command stops. GitHub links
 unsigned commits to accounts by email, so this check stops mistakes, not forgery. It builds that commit once in a
 temporary worktree without token variables, runs the trusted `main` specs against
