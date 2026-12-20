@@ -1,5 +1,5 @@
 import * as d3 from "d3";
-import { bench, describe } from "vitest";
+import { test } from "vitest";
 import { getItemCountRange, POP_TREE_DEPTH_RADIAL_SPACING } from "../constants";
 import { buildCoreHierarchy, computeCoreRadialLayout } from "../core-radial-layout";
 import {
@@ -42,29 +42,29 @@ const createSvg = () => {
 };
 const layout = () => computePopRadialLayout(d3, buildPopHierarchy(d3, largestSubtree), 0, 1000, 80);
 
-describe(`pop-core on the largest fixture root (${largestSubtree.length} nodes)`, () => {
-  bench("buildPopHierarchy + computePopRadialLayout", () => {
+test(`pop-core on the largest fixture root (${largestSubtree.length} nodes)`, async ({ bench }) => {
+  await bench("buildPopHierarchy + computePopRadialLayout", () => {
     layout();
-  });
+  }).run();
 
-  bench("renderPopSubtree", () => {
+  await bench("renderPopSubtree", () => {
     const svg = createSvg();
     renderPopSubtree(d3, svg, layout(), "#123456", null, [], callbacks, range);
     document.body.innerHTML = "";
-  });
+  }).run();
 
   const svg = createSvg();
   renderPopSubtree(d3, svg, layout(), "#123456", null, [], callbacks, range);
-  bench("hideCollidingLabels at zoom 1", () => {
+  await bench("hideCollidingLabels at zoom 1", () => {
     hideCollidingLabels(d3, svg, range, 1);
-  });
-  bench("hideCollidingLabels at zoom 3", () => {
+  }).run();
+  await bench("hideCollidingLabels at zoom 3", () => {
     hideCollidingLabels(d3, svg, range, 3);
-  });
+  }).run();
 });
 
-describe(`core on the largest fixture root's largest child (${largestCoreSubtree.length} nodes)`, () => {
-  bench("buildCoreHierarchy + computeCoreRadialLayout", () => {
+test(`core on the largest fixture root's largest child (${largestCoreSubtree.length} nodes)`, async ({ bench }) => {
+  await bench("buildCoreHierarchy + computeCoreRadialLayout", () => {
     computeCoreRadialLayout(d3, buildCoreHierarchy(d3, largestCoreSubtree), 0, 200, 1000, POP_TREE_DEPTH_RADIAL_SPACING);
-  });
+  }).run();
 });
