@@ -407,11 +407,11 @@ nav.gtv-wheel-breadcrumb {
 }
 
 .gtv-info-panel-mini-tree-node:not(:last-child) {
-  padding-right: 0.75rem;
+  padding-right: 2.25rem;
 }
 
 .gtv-info-panel-mini-tree-node:not(:last-child)::after {
-  width: 12px;
+  width: 36px;
 }
 
 .gtv-info-panel-mini-tree-node.gtv-info-panel-mini-tree-node--leaf:not(:last-child) {
@@ -508,6 +508,13 @@ nav.gtv-wheel-breadcrumb {
   overflow-wrap: anywhere;
 }
 
+/* A child's label sits beside its dot with the rest of the column free: wrap only where the
+   column ends, not at the 96px cap that the parent's and the node's out-of-flow labels need. */
+.gtv-info-panel-mini-tree .gtv-info-panel-children-list .gtv-info-panel-mini-label {
+  width: auto;
+  max-width: none;
+}
+
 .gtv-info-panel-mini-tree-current {
   cursor: default;
 }
@@ -547,7 +554,7 @@ nav.gtv-wheel-breadcrumb {
 .gtv-info-panel-mini-tree .gtv-info-panel-children-list li {
   position: relative;
   max-width: 100%;
-  padding: 0.625rem 0 0.625rem 0.75rem;
+  padding: 0.25rem 0 0.25rem 0.75rem;
   box-sizing: border-box;
 }
 
