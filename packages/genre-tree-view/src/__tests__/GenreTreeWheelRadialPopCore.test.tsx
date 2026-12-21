@@ -1009,7 +1009,7 @@ describe("GenreTreeWheelRadialPopCore", () => {
     });
 
     describe("with an obscuredInset from the host", () => {
-      // The label's box follows its own CSS y, so the keep check sees where it really sits.
+      // The CSS centers the label's box on its y (translate -50%), so the stub's box top is y - half its height.
       function stubRockGeometry(container: HTMLElement) {
         const wheelContainer = container.querySelector(".gtv-wheel-container") as HTMLElement;
         const circle = container.querySelector(".gtv-wheel-circle") as HTMLElement;
@@ -1019,7 +1019,7 @@ describe("GenreTreeWheelRadialPopCore", () => {
           if (this.matches(".gtv-wheel-region-label"))
             return makeRect(
               0,
-              parseFloat((this as HTMLElement).style.getPropertyValue("--gtv-region-label-y")),
+              parseFloat((this as HTMLElement).style.getPropertyValue("--gtv-region-label-y")) - REGION_LABEL_TARGET_PX / 2,
               100,
               REGION_LABEL_TARGET_PX,
             );
@@ -1052,9 +1052,10 @@ describe("GenreTreeWheelRadialPopCore", () => {
         rerender(<GenreTreeWheelRadialPopCore nodes={NODES_WITH_POP} obscuredInset={{ bottom: 600 - shownY }} />);
         act(() => vi.advanceTimersByTime(1000));
         const label = container.querySelector(".gtv-wheel-region-label") as HTMLElement | null;
-        // The covered band starts at shownY: a relocated label must end above it, or be gone.
+        // The covered band starts at shownY: a relocated label's box must end above it, or be gone.
         expect(
-          label === null || parseFloat(label.style.getPropertyValue("--gtv-region-label-y")) + REGION_LABEL_TARGET_PX <= shownY,
+          label === null ||
+            parseFloat(label.style.getPropertyValue("--gtv-region-label-y")) + REGION_LABEL_TARGET_PX / 2 <= shownY,
         ).toBe(true);
       });
     });
