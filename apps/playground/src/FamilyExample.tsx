@@ -47,7 +47,7 @@ const cases: Case[] = [
     title: "Root (no parent) + 12 children",
     name: "Electronic music",
     parent: null,
-    children: HIP_HOP_CHILDREN.slice(0, 12).map((name, i) => child(name, i, "electronic")),
+    children: [...HIP_HOP_CHILDREN.slice(0, 11), "Progressive electronic dance music"].map((name, i) => child(name, i, "electronic")),
   },
   {
     title: "Long names + overview children (globe icon)",

@@ -21,7 +21,7 @@ test("lays the Family children out as a compact column whose labels use its widt
     return {
       shortOnOneLine: Math.round(short.box.height) <= Math.ceil(short.lineHeight),
       longWraps: short.box.height < long.box.height,
-      longInsidePanel: long.box.right <= box(section).right,
+      longInsidePanel: long.box.right <= box(section.querySelector(".gtv-info-panel-mini-tree")!).right,
       // 0.25rem above and below each chip; a coarse pointer only grows the chip to its touch target.
       rowPadding: Math.round(box(items[1]).height - box(items[1].querySelector("button")!).height),
       dotsEvenlySpaced: new Set(dots.slice(1, 10).map((dot, i) => Math.round(dot.top - dots[i].top))).size === 1,
@@ -30,3 +30,22 @@ test("lays the Family children out as a compact column whose labels use its widt
   });
   expect(geometry).toEqual({ shortOnOneLine: true, longWraps: true, longInsidePanel: true, rowPadding: 8, dotsEvenlySpaced: true, childrenOffset: 36 });
 });
+
+for (const width of ["grow", "narrow"]) {
+  test(`keeps a parentless node's label inside a ${width} panel beside a wide children column`, async ({ page }) => {
+    await page.setViewportSize({ width: 900, height: 900 });
+    await page.goto("/?family");
+    await page.getByLabel("Panel width").selectOption(width);
+    const panel = page.getByRole("region", { name: "Root (no parent) + 12 children" });
+    await expect(panel.getByRole("listitem")).toHaveCount(12);
+
+    const bounds = await panel.evaluate((section) => {
+      const tree = section.querySelector(".gtv-info-panel-mini-tree")!.getBoundingClientRect();
+      const label = section.querySelector(".gtv-info-panel-mini-tree-node .gtv-info-panel-mini-label")!.getBoundingClientRect();
+      const longest = Array.from(section.querySelectorAll(".gtv-info-panel-children-list .gtv-info-panel-mini-label"))
+        .map((element) => element.getBoundingClientRect().right);
+      return { labelInside: label.left >= tree.left, childrenInside: Math.max(...longest) <= tree.right };
+    });
+    expect(bounds).toEqual({ labelInside: true, childrenInside: true });
+  });
+}

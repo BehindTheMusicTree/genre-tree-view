@@ -369,6 +369,14 @@ nav.gtv-wheel-breadcrumb {
   flex: 0 1 auto;
 }
 
+/* The node's label hangs left of its dot (right-aligned under it): widen the node to the label's
+   measured width, dot at its right end, so a wide children column shrinks instead of pushing the
+   label past the mini tree's left edge. */
+.gtv-info-panel-mini-tree:not(:has(> .gtv-info-panel-mini-tree-parent)) > .gtv-info-panel-mini-tree-node {
+  justify-content: flex-end;
+  min-width: var(--gtv-mini-node-label-width, 0px);
+}
+
 .gtv-info-panel-mini-tree-parent,
 .gtv-info-panel-mini-tree-node {
   position: relative;
