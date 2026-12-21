@@ -371,8 +371,10 @@ nav.gtv-wheel-breadcrumb {
 
 /* The node's label hangs left of its dot (right-aligned under it): widen the node to the label's
    measured width, dot at its right end, so a wide children column shrinks instead of pushing the
-   label past the mini tree's left edge. */
+   label past the mini tree's left edge. content-box keeps the node's right padding out of that
+   width under a consumer's global border-box reset (Tailwind preflight). */
 .gtv-info-panel-mini-tree:not(:has(> .gtv-info-panel-mini-tree-parent)) > .gtv-info-panel-mini-tree-node {
+  box-sizing: content-box;
   justify-content: flex-end;
   min-width: var(--gtv-mini-node-label-width, 0px);
 }

@@ -35,6 +35,8 @@ for (const width of ["grow", "narrow"]) {
   test(`keeps a parentless node's label inside a ${width} panel beside a wide children column`, async ({ page }) => {
     await page.setViewportSize({ width: 900, height: 900 });
     await page.goto("/?family");
+    // Consumers such as Grow load Tailwind's preflight, which makes every box border-box.
+    await page.addStyleTag({ content: "*, ::before, ::after { box-sizing: border-box; }" });
     await page.getByLabel("Panel width").selectOption(width);
     const panel = page.getByRole("region", { name: "Root (no parent) + 12 children" });
     await expect(panel.getByRole("listitem")).toHaveCount(12);
