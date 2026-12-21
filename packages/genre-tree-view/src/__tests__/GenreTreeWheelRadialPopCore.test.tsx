@@ -1009,7 +1009,16 @@ describe("GenreTreeWheelRadialPopCore", () => {
     });
 
     describe("with an obscuredInset from the host", () => {
-      // The CSS centers the label's box on its y (translate -50%), so the stub's box top is y - half its height.
+      // The label's CSS y is in stage space: the stage's inline transform (origin 0 0) maps it to the
+      // viewport, which starts at y 0 here. The CSS also centers the box on that y (translate -50%).
+      function labelScreenCenterY(label: Element) {
+        const stage = label.closest<HTMLElement>("[style*='translate(']");
+        const match = /translate\((-?[\d.]+)px, (-?[\d.]+)px\) scale\((-?[\d.]+)\)/.exec(stage?.style.transform ?? "");
+        if (!match) throw new Error("stage transform not found");
+        const [, , panY, scale] = match.map(Number);
+        return panY + scale * parseFloat((label as HTMLElement).style.getPropertyValue("--gtv-region-label-y"));
+      }
+
       function stubRockGeometry(container: HTMLElement) {
         const wheelContainer = container.querySelector(".gtv-wheel-container") as HTMLElement;
         const circle = container.querySelector(".gtv-wheel-circle") as HTMLElement;
@@ -1017,12 +1026,7 @@ describe("GenreTreeWheelRadialPopCore", () => {
           if (this === wheelContainer) return makeRect(0, 0, 800, 600);
           if (this === circle) return makeRect(-1000, 200, 200, 200);
           if (this.matches(".gtv-wheel-region-label"))
-            return makeRect(
-              0,
-              parseFloat((this as HTMLElement).style.getPropertyValue("--gtv-region-label-y")) - REGION_LABEL_TARGET_PX / 2,
-              100,
-              REGION_LABEL_TARGET_PX,
-            );
+            return makeRect(0, labelScreenCenterY(this) - REGION_LABEL_TARGET_PX / 2, 100, REGION_LABEL_TARGET_PX);
           if (this.matches(".gtv-wheel-floating-controls")) return makeRect(700, 500, 80, 80);
           return makeRect(0, 0, 0, 0);
         });
@@ -1046,17 +1050,12 @@ describe("GenreTreeWheelRadialPopCore", () => {
         stubRockGeometry(container);
         fireEvent.click(within(container).getByRole("button", { name: "Zoom in" }));
         act(() => vi.advanceTimersByTime(1000));
-        const shownY = parseFloat(
-          (container.querySelector(".gtv-wheel-region-label") as HTMLElement).style.getPropertyValue("--gtv-region-label-y"),
-        );
-        rerender(<GenreTreeWheelRadialPopCore nodes={NODES_WITH_POP} obscuredInset={{ bottom: 600 - shownY }} />);
+        const shownCenterY = labelScreenCenterY(container.querySelector(".gtv-wheel-region-label") as HTMLElement);
+        // The covered band starts at shownCenterY on screen: a relocated label's box must end above it, or be gone.
+        rerender(<GenreTreeWheelRadialPopCore nodes={NODES_WITH_POP} obscuredInset={{ bottom: 600 - shownCenterY }} />);
         act(() => vi.advanceTimersByTime(1000));
-        const label = container.querySelector(".gtv-wheel-region-label") as HTMLElement | null;
-        // The covered band starts at shownY: a relocated label's box must end above it, or be gone.
-        expect(
-          label === null ||
-            parseFloat(label.style.getPropertyValue("--gtv-region-label-y")) + REGION_LABEL_TARGET_PX / 2 <= shownY,
-        ).toBe(true);
+        const label = container.querySelector(".gtv-wheel-region-label");
+        expect(label === null || labelScreenCenterY(label) + REGION_LABEL_TARGET_PX / 2 <= shownCenterY).toBe(true);
       });
     });
   });
