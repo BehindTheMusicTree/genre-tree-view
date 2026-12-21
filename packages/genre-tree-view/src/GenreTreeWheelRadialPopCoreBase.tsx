@@ -1469,9 +1469,9 @@ export function WheelRadialPopCoreCore({
     });
   }, [groups, continuousAngleByRootId, sectorSpanByRootId, index, coreLayoutsByRootId]);
 
-  const zoomBreadcrumb = onFocusChange && focusNodeId !== null && (
+  const zoomBreadcrumb = onFocusChange && focusNodeId !== null ? (className?: string) => (
     <Breadcrumb
-      className="gtv-wheel-breadcrumb"
+      className={className}
       home={{
         label: "All genres",
         onSelect: () => {
@@ -1489,7 +1489,7 @@ export function WheelRadialPopCoreCore({
       }}
       onSelectCurrent={reparentingNodeId ? undefined : () => selectNode(focusNodeId)}
     />
-  );
+  ) : undefined;
 
   return (
     <div
@@ -1699,7 +1699,7 @@ export function WheelRadialPopCoreCore({
 
       <svg ref={screenLabelsRef} className="gtv-wheel-screen-labels" />
 
-      {zoomBreadcrumb && (renderBreadcrumb ? renderBreadcrumb(zoomBreadcrumb) : zoomBreadcrumb)}
+      {zoomBreadcrumb && (renderBreadcrumb ? renderBreadcrumb(zoomBreadcrumb()) : zoomBreadcrumb("gtv-wheel-breadcrumb"))}
 
       <FloatingControls
         panZoom={panZoom}

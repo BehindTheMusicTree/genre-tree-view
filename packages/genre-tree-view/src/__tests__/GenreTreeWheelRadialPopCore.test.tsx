@@ -1706,6 +1706,7 @@ describe("GenreTreeWheelRadialPopCore", () => {
           renderBreadcrumb={(breadcrumb) => createPortal(breadcrumb, target)}
         />,
       );
+      expect(target.querySelector("nav")!.classList.contains("gtv-wheel-breadcrumb")).toBe(false);
       const crumbs = within(target.querySelector("nav")!);
       expect(crumbs.getAllByRole("button").map((button) => button.getAttribute("aria-label") ?? button.textContent)).toEqual(["All genres", "Rock", "Punk"]);
       fireEvent.click(crumbs.getByRole("button", { name: "Rock" }));
