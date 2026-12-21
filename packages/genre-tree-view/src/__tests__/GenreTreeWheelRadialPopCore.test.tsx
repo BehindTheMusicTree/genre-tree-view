@@ -1007,6 +1007,49 @@ describe("GenreTreeWheelRadialPopCore", () => {
 
       expect(container.querySelector(".gtv-wheel-region-label")).toBeNull();
     });
+
+    describe("with an obscuredInset from the host", () => {
+      // The label's box follows its own CSS y, so the keep check sees where it really sits.
+      function stubRockGeometry(container: HTMLElement) {
+        const wheelContainer = container.querySelector(".gtv-wheel-container") as HTMLElement;
+        const circle = container.querySelector(".gtv-wheel-circle") as HTMLElement;
+        vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+          if (this === wheelContainer) return makeRect(0, 0, 800, 600);
+          if (this === circle) return makeRect(-1000, 200, 200, 200);
+          if (this.matches(".gtv-wheel-region-label"))
+            return makeRect(0, parseFloat((this as HTMLElement).style.getPropertyValue("--gtv-region-label-y")), 100, 28);
+          if (this.matches(".gtv-wheel-floating-controls")) return makeRect(700, 500, 80, 80);
+          return makeRect(0, 0, 0, 0);
+        });
+      }
+
+      it("keeps its relayout on schedule when the host re-renders with an equal inset object", () => {
+        vi.useFakeTimers();
+        const { container, rerender } = render(<GenreTreeWheelRadialPopCore nodes={NODES_WITH_POP} obscuredInset={{ bottom: 0 }} />);
+        stubRockGeometry(container);
+        fireEvent.click(within(container).getByRole("button", { name: "Zoom in" }));
+        for (let i = 0; i < 10; i++) {
+          act(() => vi.advanceTimersByTime(50));
+          rerender(<GenreTreeWheelRadialPopCore nodes={NODES_WITH_POP} obscuredInset={{ bottom: 0 }} />);
+        }
+        expect(container.querySelector(".gtv-wheel-region-label")).not.toBeNull();
+      });
+
+      it("moves the label out of a band the host now covers", () => {
+        vi.useFakeTimers();
+        const { container, rerender } = render(<GenreTreeWheelRadialPopCore nodes={NODES_WITH_POP} />);
+        stubRockGeometry(container);
+        fireEvent.click(within(container).getByRole("button", { name: "Zoom in" }));
+        act(() => vi.advanceTimersByTime(1000));
+        const shownY = parseFloat(
+          (container.querySelector(".gtv-wheel-region-label") as HTMLElement).style.getPropertyValue("--gtv-region-label-y"),
+        );
+        rerender(<GenreTreeWheelRadialPopCore nodes={NODES_WITH_POP} obscuredInset={{ bottom: 600 - shownY }} />);
+        act(() => vi.advanceTimersByTime(1000));
+        const label = container.querySelector(".gtv-wheel-region-label") as HTMLElement | null;
+        expect(label === null || parseFloat(label.style.getPropertyValue("--gtv-region-label-y")) !== shownY).toBe(true);
+      });
+    });
   });
 
   it("renders the zoom buttons inside the floating bottom-right wrapper, out of the host's top-left corner", () => {
