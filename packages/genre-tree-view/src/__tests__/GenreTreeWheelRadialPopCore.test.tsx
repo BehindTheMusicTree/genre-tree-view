@@ -27,7 +27,7 @@ import {
   POP_WEDGE_SPAN_DEGREES,
 } from "../pop-core-radial-layout";
 import { buildTreeHierarchyStructure } from "../NodeHelper";
-import { MUTED_SECTOR_FILL, NODE_DOT_MAX_RADIUS, NODE_DOT_MIN_RADIUS, NODE_LAYOUT_SLOT_RADIUS, LOW_DENSITY_DOT_MAX_RADIUS, POP_TREE_DEPTH_RADIAL_SPACING } from "../constants";
+import { MUTED_SECTOR_FILL, REGION_LABEL_TARGET_PX, NODE_DOT_MAX_RADIUS, NODE_DOT_MIN_RADIUS, NODE_LAYOUT_SLOT_RADIUS, LOW_DENSITY_DOT_MAX_RADIUS, POP_TREE_DEPTH_RADIAL_SPACING } from "../constants";
 import type { GenreTreeNode } from "../types";
 import { stubBackdropLayout } from "./backdrop-test-utils";
 import { linkPathEndpoints } from "./link-path-test-utils";
@@ -1017,7 +1017,12 @@ describe("GenreTreeWheelRadialPopCore", () => {
           if (this === wheelContainer) return makeRect(0, 0, 800, 600);
           if (this === circle) return makeRect(-1000, 200, 200, 200);
           if (this.matches(".gtv-wheel-region-label"))
-            return makeRect(0, parseFloat((this as HTMLElement).style.getPropertyValue("--gtv-region-label-y")), 100, 28);
+            return makeRect(
+              0,
+              parseFloat((this as HTMLElement).style.getPropertyValue("--gtv-region-label-y")),
+              100,
+              REGION_LABEL_TARGET_PX,
+            );
           if (this.matches(".gtv-wheel-floating-controls")) return makeRect(700, 500, 80, 80);
           return makeRect(0, 0, 0, 0);
         });
@@ -1047,7 +1052,10 @@ describe("GenreTreeWheelRadialPopCore", () => {
         rerender(<GenreTreeWheelRadialPopCore nodes={NODES_WITH_POP} obscuredInset={{ bottom: 600 - shownY }} />);
         act(() => vi.advanceTimersByTime(1000));
         const label = container.querySelector(".gtv-wheel-region-label") as HTMLElement | null;
-        expect(label === null || parseFloat(label.style.getPropertyValue("--gtv-region-label-y")) !== shownY).toBe(true);
+        // The covered band starts at shownY: a relocated label must end above it, or be gone.
+        expect(
+          label === null || parseFloat(label.style.getPropertyValue("--gtv-region-label-y")) + REGION_LABEL_TARGET_PX <= shownY,
+        ).toBe(true);
       });
     });
   });
