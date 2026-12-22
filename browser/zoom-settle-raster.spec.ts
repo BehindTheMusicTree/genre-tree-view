@@ -50,9 +50,15 @@ test("a zoom-in settles at the ideal raster scale", async ({ page, context, isMo
 
   const layers: Layer[] = [];
   collectLayers(chunks, layers);
-  // The stage is the largest layer: it holds the whole tree at its laid-out size.
-  const stage = layers.filter((layer) => layer.tilings!.length > 0).sort((a, b) => b.bounds!.width * b.bounds!.height - a.bounds!.width * a.bounds!.height)[0];
-  if (!stage) throw new Error("No stage layer with tilings in the trace");
-  const raster = Math.max(...stage.tilings!.map((tiling) => tiling.content_scale));
-  expect(raster).toBeGreaterThanOrEqual(stage.ideal_contents_scale! * 0.95);
+  // The two largest layers are the stage's nodes and its backdrop, both laid out past the viewport.
+  const area = (layer: Layer) => layer.bounds!.width * layer.bounds!.height;
+  const viewport = page.viewportSize()!;
+  const latest = new Map<string, Layer>();
+  for (const layer of layers) if (layer.tilings!.length > 0) latest.set(`${layer.bounds!.width}x${layer.bounds!.height}`, layer);
+  const large = [...latest.values()].filter((layer) => area(layer) > 4 * viewport.width * viewport.height);
+  expect(large.length, "the stage's nodes and its backdrop each have a layer").toBeGreaterThanOrEqual(2);
+  for (const layer of large) {
+    const raster = Math.max(...layer.tilings!.map((tiling) => tiling.content_scale));
+    expect(raster, `layer ${layer.bounds!.width}x${layer.bounds!.height}`).toBeGreaterThanOrEqual(layer.ideal_contents_scale! * 0.95);
+  }
 });

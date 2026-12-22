@@ -223,7 +223,10 @@ pnpm workspace with two members:
   zoom-out below 0.25 (and under half the assumed raster scale), where the visible area would raster
   at scale 1 and starve the tile manager on Android (#475). The held animation keeps the layer
   promoted; the pulses rely on Chromium cc constants (floor at native scale 1, ratio 0.25, re-raster
-  ratio 4).
+  ratio 4). The wheel backdrop (`gtv-wheel-backdrop`) has its own layer inside the stage: its sectors,
+  painted into the nodes' layer, made every frame of the page pay ~15 ms of `Layerize` on a phone
+  (grow#870). `will-change: opacity` keeps that layer; its `transform` hint follows the stage's class,
+  so the same pulses re-raster it. Everything above it in the stage then forms one overlap layer.
   The viewport behaves the same way (#451): the hook mirrors the attached viewport element into
   state, so the shield, wheel/touch listeners, resize observer and click suppression bind to a
   viewport that mounts after the hook and rebind if the element is swapped.

@@ -41,11 +41,11 @@ export interface WheelBackdropProps {
 }
 
 // The drawn radius only changes (re-rendering every path) when the view outgrows it, or when it is
-// more than SHRINK_FACTOR times what the view needs: bounding the excess bounds the stage layer's
-// raster size. Each redraw leaves GROW_HEADROOM, so a zoom gesture redraws only every few steps.
-// Shrinking waits for the view to settle: the backdrop is painted into the stage layer, so any
-// redraw mid-gesture re-rasters the whole stage (the pinch-zoom jank on phones), and a zoom-in only
-// leaves an oversized backdrop for the rest of the gesture.
+// more than SHRINK_FACTOR times what the view needs: bounding the excess bounds the raster size of the
+// backdrop's layer. Each redraw leaves GROW_HEADROOM, so a zoom gesture redraws only every few steps.
+// Shrinking waits for the view to settle: a redraw mid-gesture re-rasters that whole layer (the
+// pinch-zoom jank on phones), and a zoom-in only leaves an oversized backdrop for the rest of the
+// gesture.
 const GROW_HEADROOM = 1.5;
 const SHRINK_FACTOR = 2;
 
