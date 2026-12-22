@@ -105,8 +105,8 @@ export interface UsePanZoomResult {
   /** Animates pan/scale so `element`'s center glides to the center of the viewport's *available*
    * space at `targetScale` (clamped to [minScale, ZOOM_MAX_SCALE]) — used to bring a clicked node
    * to a comfortable reading scale. `targetScale` is a minimum: if the user is already zoomed in
-   * past it, the current scale is kept so selecting a node never zooms out. Pass
-   * the hook's `centeringInset` (or `obscuredInset`) option is set, the element centers within the space that remains
+   * past it, the current scale is kept so selecting a node never zooms out. When the hook's
+   * `centeringInset` (or `obscuredInset`) option is set, the element centers within the space that remains
    * visible beside or above the host's panel rather than the full viewport. No-ops if the
    * element/viewport isn't present/measurable. */
   centerOnElement: (element: Element | null | undefined, targetScale: number, automatic?: boolean) => void;
