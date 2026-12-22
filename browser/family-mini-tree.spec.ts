@@ -49,5 +49,17 @@ for (const width of ["grow", "narrow"]) {
       return { labelInside: label.left >= tree.left, childrenInside: Math.max(...longest) <= tree.right };
     });
     expect(bounds).toEqual({ labelInside: true, childrenInside: true });
+
+    const header = panel.getByRole("button", { name: "Family" });
+    await header.scrollIntoViewIfNeeded();
+    const headerBox = (await header.boundingBox())!;
+    const titleBox = (await panel.locator(".gtv-info-panel-mini-tree-children-title").boundingBox())!;
+    expect(titleBox.y).toBeGreaterThanOrEqual(headerBox.y + headerBox.height);
+    // Real mouse clicks: a locator click would fail on the overlay rather than reproduce it.
+    for (const [ratio, expanded] of [[0.5, "false"], [0.98, "true"]] as const) {
+      const box = (await header.boundingBox())!;
+      await page.mouse.click(box.x + box.width * ratio, box.y + box.height / 2);
+      await expect(header).toHaveAttribute("aria-expanded", expanded);
+    }
   });
 }
