@@ -56,10 +56,13 @@ for (const width of ["grow", "narrow"]) {
     const titleBox = (await panel.locator(".gtv-info-panel-mini-tree-children-title").boundingBox())!;
     expect(titleBox.y).toBeGreaterThanOrEqual(headerBox.y + headerBox.height);
     // Real mouse clicks: a locator click would fail on the overlay rather than reproduce it.
-    for (const [ratio, expanded] of [[0.5, "false"], [0.98, "true"]] as const) {
-      const box = (await header.boundingBox())!;
-      await page.mouse.click(box.x + box.width * ratio, box.y + box.height / 2);
-      await expect(header).toHaveAttribute("aria-expanded", expanded);
+    // Each position starts expanded: a collapsed section no longer renders the title that could cover it.
+    for (const ratio of [0.98, 0.5]) {
+      for (const expanded of ["false", "true"]) {
+        const box = (await header.boundingBox())!;
+        await page.mouse.click(box.x + box.width * ratio, box.y + box.height / 2);
+        await expect(header).toHaveAttribute("aria-expanded", expanded);
+      }
     }
   });
 }
