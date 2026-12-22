@@ -41,13 +41,15 @@ export interface WheelBackdropProps {
 }
 
 // The drawn radius only changes (re-rendering every path) when the view outgrows it, or when it is
-// more than SHRINK_FACTOR times what the view needs: bounding the excess bounds the raster size of the
-// backdrop's layer. Each redraw leaves GROW_HEADROOM, so a zoom gesture redraws only every few steps.
-// Shrinking waits for the view to settle: a redraw mid-gesture re-rasters that whole layer (the
-// pinch-zoom jank on phones), and a zoom-in only leaves an oversized backdrop for the rest of the
-// gesture.
+// more than SHRINK_FACTOR times what the view needs: bounding the excess bounds the stage layer's
+// raster size. Each redraw leaves GROW_HEADROOM, so a zoom gesture redraws only every few steps.
+// Shrinking waits for the view to settle: the backdrop is painted into the stage layer, so any
+// redraw mid-gesture re-rasters the whole stage (the pinch-zoom jank on phones), and a zoom-in only
+// leaves an oversized backdrop for the rest of the gesture.
 const GROW_HEADROOM = 1.5;
 const SHRINK_FACTOR = 2;
+// Side of the transparent bounds rect relative to the drawn circle: it must contain the divider strokes.
+const BOUNDS_MARGIN = 1.02;
 
 /** The backdrop's origin (the wheel pivot) in the coordinates of the pan/zoom-transformed stage,
  * which `.gtv-wheel-stage` (the backdrop's parent) is positioned in. Read from the DOM rather than a
@@ -109,6 +111,20 @@ export function WheelBackdrop({
         className="gtv-wheel-backdrop-rotor"
         style={rotationDeg === undefined ? undefined : { transform: `rotate(${rotationDeg}deg)` }}
       >
+        {/* Invisible: one shape containing all the others. Without it Chrome spends ~15 ms in Layerize on
+            every frame of the page, even one that only moves a host panel (Redmi Note 9 Pro, grow#870).
+            Measured, not documented: a rect 1% too small has no effect. A layer of its own for the
+            backdrop costs the same as this rect, but leaves missing tiles during a pinch. */}
+        {radius > 0 && (
+          <rect
+            className="gtv-wheel-backdrop-bounds"
+            x={-radius * BOUNDS_MARGIN}
+            y={-radius * BOUNDS_MARGIN}
+            width={2 * radius * BOUNDS_MARGIN}
+            height={2 * radius * BOUNDS_MARGIN}
+            fill="transparent"
+          />
+        )}
         {radius > 0 &&
           sectors.map((s) => {
             const rings = (s.scenes ?? []).flatMap((scene) => {

@@ -15,10 +15,8 @@ import { openControl } from "../control-fixture";
 //
 // Desktop Chromium does not split the stage, headless or on a real GPU, with Pixel 5 emulation and
 // Android compositor flags, even with 1 113 px labels: the browser/ projects cannot see the cause.
-// This guard runs on Android Chrome and asserts on the cause: no wheel element covering more pixels than
-// the viewport may be composited for overlap, measured in device pixels as LayerTree reports them. One
-// is expected: the wheel backdrop has its own layer (grow#870), so everything above it in the stage is
-// one overlap layer, named after its first element (.gtv-wheel-circle). Viewport-sized
+// This guard runs on Android Chrome and asserts on the cause: no wheel element larger than the viewport
+// may be composited for overlap, measured in device pixels as LayerTree reports them. Viewport-sized
 // ones (gesture shield, floating controls, the screen-label overlay) are cheap to raster; host content painted after the stage overlaps it whatever the labels, so it is not counted.
 
 interface Layer { layerId: string; backendNodeId?: number; width: number; height: number; drawsContent: boolean }
@@ -86,10 +84,8 @@ test("no oversized wheel layer is composited for overlap after a pinch", async (
   const large = layers.filter((layer) => layer.drawsContent && (layer.width > viewport.width || layer.height > viewport.height));
   const rows = await Promise.all(large.map(async (layer) => {
     const { compositingReasonIds = [] } = await cdp.send("LayerTree.compositingReasons", { layerId: layer.layerId });
-    return { reasons: compositingReasonIds, area: layer.width * layer.height, wheel: await insideWheel(cdp, layer.backendNodeId), label: `${await owner(cdp, layer.backendNodeId)} ${Math.round(layer.width)}x${Math.round(layer.height)}` };
+    return { reasons: compositingReasonIds, wheel: await insideWheel(cdp, layer.backendNodeId), label: `${await owner(cdp, layer.backendNodeId)} ${Math.round(layer.width)}x${Math.round(layer.height)}` };
   }));
-  for (const stageLayer of ["gtv-wheel-backdrop", "gtv-wheel-circle"])
-    expect(rows.filter((row) => row.label.includes(stageLayer)), `large layers: ${rows.map((row) => row.label).join(", ")}`).toHaveLength(1);
-  const split = rows.filter((row) => row.wheel && row.reasons.includes("Overlap") && row.area > viewport.width * viewport.height && !row.label.includes("gtv-wheel-circle"));
-  expect(split.map((row) => row.label), "layers split off the stage by overlap").toEqual([]);
+  expect(rows.some((row) => row.label.includes("gtv-stage--composited")), `large layers: ${rows.map((row) => row.label).join(", ")}`).toBe(true);
+  expect(rows.filter((row) => row.wheel && row.reasons.includes("Overlap")).map((row) => row.label), "layers split off the stage by overlap").toEqual([]);
 });

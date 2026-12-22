@@ -88,9 +88,7 @@ test("a pinch keeps the large composited layers across the gesture and its settl
   await pinch(page, cdp, track, 30, 3);
   await page.waitForTimeout(1000);
   const baseline = await Promise.all([...latest.values()].filter(large).map((layer) => layerOwner(cdp, layer.backendNodeId)));
-  // The stage paints into two layers: its backdrop, and everything above it (named after its first element).
-  for (const stageLayer of ["gtv-wheel-backdrop", "gtv-wheel-circle"])
-    expect(baseline.some((owner) => owner.includes(stageLayer)), `large layers at rest: ${baseline.join(", ")}`).toBe(true);
+  expect(baseline.some((owner) => owner.includes("gtv-stage")), `large layers at rest: ${baseline.join(", ")}`).toBe(true);
 
   // From k~0.17 to ~0.9 (past Chrome's 4x will-change re-raster threshold), then to ZOOM_MAX_SCALE.
   track.measuring = true;

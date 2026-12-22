@@ -884,11 +884,7 @@ button.gtv-ancestry-node {
 /* 1px SVG (its origin) at the wheel pivot, first in .gtv-wheel-stage: sector washes, underground rings and
    dividers. It moves with the stage on the compositor, so pan/zoom never repaints it; WheelBackdrop
    only redraws it when the view outgrows its radius (or it is far larger than needed), which keeps
-   its layer near the viewport's size (oversized shapes leave unrasterized tiles mid-gesture).
-   It has its own layer: ~50 sectors painted into the nodes' layer cost ~15 ms of Layerize on every
-   frame of the page, even one that only moves a host panel (Redmi Note 9 Pro, grow#870).
-   will-change: opacity keeps that layer alive; the transform hint, which pins the raster scale, goes
-   and comes back with the stage's class, so the pulse in use-pan-zoom.ts re-rasters both layers.
+   the stage layer near the viewport's size (oversized shapes leave unrasterized tiles mid-gesture).
    Its origin is the center of .gtv-wheel (same box rules below and in the --left/--radial
    overrides). Not 0px: a zero-size outer <svg> is not rendered at all, overflow: visible or not.
    pointer-events: none keeps it out of the way of chip clicks and dragging. */
@@ -900,11 +896,6 @@ button.gtv-ancestry-node {
   height: 1px;
   overflow: visible;
   pointer-events: none;
-  will-change: opacity;
-}
-
-.gtv-stage--composited .gtv-wheel-backdrop {
-  will-change: transform, opacity;
 }
 
 .gtv-wheel-backdrop-divider {
