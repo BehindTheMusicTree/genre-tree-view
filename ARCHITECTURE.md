@@ -165,10 +165,12 @@ pnpm workspace with two members:
   as a sibling of the tree. Two contracts connect them:
   - `obscuredInset` (`{ left?, right?, bottom? }`, px): the area the host's panel covers now. The pop-core
     region label avoids it.
-  - `centeringInset` (same shape): the area the panel will cover once open. `usePanZoom` centers a clicked
+  - `centeringInset` (same shape, or a function returning it): the area the panel will cover once open. `usePanZoom` centers a clicked
     node in the space that remains (`centerOnElement`). Defaults to `obscuredInset`. Pass it when the panel
     is closed at the click, since the panel opens after the centering. Centering reads it at the click,
-    before the host re-renders with the selection, so the value must already hold then.
+    before the host re-renders with the selection, so the value must already hold then. A function is called at
+    each centering: use it when the panel may mount together with the tree (a selection from the URL), before
+    the host has measured it.
   - `onNodeStyleResolverChange`: each renderer publishes once a stable `(node) => { fill, textColor }`
     (`use-expose-node-style.ts`) so the host's panel colors a node exactly like the tree does.
   `GenreNodeAncestryGraph` renders a supplied graph of direct parent-to-child edges in an
@@ -223,7 +225,10 @@ pnpm workspace with two members:
   zoom-out below 0.25 (and under half the assumed raster scale), where the visible area would raster
   at scale 1 and starve the tile manager on Android (#475). The held animation keeps the layer
   promoted; the pulses rely on Chromium cc constants (floor at native scale 1, ratio 0.25, re-raster
-  ratio 4).
+  ratio 4). The wheel backdrop shares that layer: a second stage-sized layer misses tiles during a
+  pinch on a phone. Its first shape is an invisible rect containing all the others
+  (`gtv-wheel-backdrop-bounds`), which keeps Chrome's per-frame `Layerize` at ~3 ms instead of ~19 ms
+  on a Redmi Note 9 Pro (grow#870).
   The viewport behaves the same way (#451): the hook mirrors the attached viewport element into
   state, so the shield, wheel/touch listeners, resize observer and click suppression bind to a
   viewport that mounts after the hook and rebind if the element is swapped.
