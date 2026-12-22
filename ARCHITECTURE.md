@@ -167,7 +167,8 @@ pnpm workspace with two members:
     region label avoids it.
   - `centeringInset` (same shape): the area the panel will cover once open. `usePanZoom` centers a clicked
     node in the space that remains (`centerOnElement`). Defaults to `obscuredInset`. Pass it when the panel
-    is closed at the click, since the panel opens after the centering.
+    is closed at the click, since the panel opens after the centering. Centering reads it at the click,
+    before the host re-renders with the selection, so the value must already hold then.
   - `onNodeStyleResolverChange`: each renderer publishes once a stable `(node) => { fill, textColor }`
     (`use-expose-node-style.ts`) so the host's panel colors a node exactly like the tree does.
   `GenreNodeAncestryGraph` renders a supplied graph of direct parent-to-child edges in an
