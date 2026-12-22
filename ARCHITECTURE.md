@@ -249,8 +249,9 @@ pixels. Between placements a single relative transform follows the live stage vi
 This keeps large inverse-scaled fonts out of the composited stage on Android (#471).
 
 The pop/core node and root groups (`g.node`, `g.gtv-root-label`) carry no `transform`: their
-children are placed in stage coordinates, so a selection's dimming repaints no per-node transform
-or filter (`browser/paint-properties.spec.ts`).
+children are placed in stage coordinates, so a selection's dimming of unmuted nodes and links repaints
+no per-node transform or filter (`browser/paint-properties.spec.ts`). Muted groups still use
+`filter: grayscale(1)` (`styles.css`), which that guard does not cover.
 The overlay holds text only for labels that are both visible and inside the viewport window: each
 owner records its label spec (see `radial-label.ts`) and the collision pass decides which labels are
 visible. Collision culling is the zoom-dependent decision that a label has room at all; viewport

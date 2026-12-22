@@ -4,8 +4,8 @@ import { openControl } from "./control-fixture";
 // Phone drag jank of the Grow sheet (grow#870): on a Redmi Note 9 Pro, every presented frame of a drag
 // over the pop/core wheel re-paints ~1,700 node groups, each carrying a transform attribute, and
 // ~3,400 links and dots under a selection's dimming. Desktop frames stay clean, so this guard asserts
-// on the cause: no per-node transform on the groups (positions live on the children), no filter on
-// any wheel element, and no CSS opacity on links and no more opacity-dimmed nodes than the reference (f291284).
+// on the cause: no per-node transform on the groups (positions live on the children), no filter on the
+// unmuted groups and links (muted groups keep their CSS filter; the control fixture has none), and no CSS opacity on links and no more opacity-dimmed nodes than the reference (f291284).
 
 // Links fade through stroke-opacity; the nodes still fade through opacity (reference f291284: 1,726).
 const MAX_DIMMED_LINKS = 0;
@@ -34,12 +34,14 @@ test("the pop/core wheel paints no per-node transform, filter or extra dimmed la
       filtered: count([...groups, ...links], (element) => style(element).filter !== "none"),
       dimmedLinks: count(links, (element) => style(element).opacity !== "1"),
       dimmedNodes: count(nodes, (element) => style(element).opacity !== "1"),
+      dimmedLinkPaths: document.querySelectorAll("path.gtv-link--dimmed").length,
     };
   });
 
   expect(counts.nodes).toBeGreaterThan(1000);
   expect(counts.transformedGroups).toBe(0);
   expect(counts.filtered).toBe(0);
+  expect(counts.dimmedLinkPaths).toBeGreaterThan(0);
   expect(counts.dimmedLinks).toBeLessThanOrEqual(MAX_DIMMED_LINKS);
   expect(counts.dimmedNodes).toBeLessThanOrEqual(MAX_DIMMED_NODES);
 });
