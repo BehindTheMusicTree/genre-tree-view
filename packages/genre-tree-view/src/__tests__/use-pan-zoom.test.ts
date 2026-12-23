@@ -1402,6 +1402,7 @@ describe("usePanZoom", () => {
       const hook = await centered();
       await act(async () => {
         press(hook);
+        window.dispatchEvent(new PointerEvent("pointermove", { pointerId: 1, clientX: 10, clientY: 10 }));
         window.dispatchEvent(new PointerEvent("pointerup", { pointerId: 1, clientX: 10, clientY: 10 }));
       });
       const before = hook.result.current.panY;

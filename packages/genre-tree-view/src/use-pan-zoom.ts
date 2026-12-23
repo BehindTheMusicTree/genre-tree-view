@@ -591,8 +591,9 @@ export function usePanZoom(
         if (Math.abs(event.deltaX) <= Math.abs(event.deltaY)) return;
         event.preventDefault();
         const view = viewRef.current;
-        view.x = clampPanAxis(view.x - event.deltaX, view.k, "x");
-        lastCenterRef.current = null;
+        const x = clampPanAxis(view.x - event.deltaX, view.k, "x");
+        if (x !== view.x) lastCenterRef.current = null;
+        view.x = x;
         scheduleFrame();
         return;
       }
@@ -1040,14 +1041,16 @@ export function usePanZoom(
       suppressActivationRef.current = true;
       // eslint-disable-next-line react-hooks/immutability -- interrupt the live centering animation on recognized drag
       centerAnimationRef.current = null;
-      lastCenterRef.current = null;
       capturePointers();
       const dx = event.clientX - lastPointRef.current.x;
       const dy = event.clientY - lastPointRef.current.y;
       lastPointRef.current = { x: event.clientX, y: event.clientY };
       const view = viewRef.current;
-      view.x = clampPanAxis(view.x + dx, view.k, "x");
-      view.y = clampPanAxis(view.y + dy, view.k, "y");
+      const x = clampPanAxis(view.x + dx, view.k, "x");
+      const y = clampPanAxis(view.y + dy, view.k, "y");
+      if (x !== view.x || y !== view.y) lastCenterRef.current = null;
+      view.x = x;
+      view.y = y;
       scheduleFrame();
     },
     [zoomAtPoint, clampPanAxis, pinchPointerIds, scheduleFrame, capturePointers],
