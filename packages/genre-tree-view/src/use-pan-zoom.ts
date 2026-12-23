@@ -405,6 +405,14 @@ export function usePanZoom(
     return Math.min(hi, Math.max(lo, pan));
   }, [viewportRef]);
 
+  // A zoom clamped at a scale limit still takes over from a running centering. The scheduled frame
+  // commits the position it stopped at.
+  const stopCentering = useCallback(() => {
+    if (!centerAnimationRef.current) return;
+    centerAnimationRef.current = null;
+    scheduleFrame();
+  }, [scheduleFrame]);
+
   // Reads/writes viewRef.current (not the zoomScale/minScale state closures) so a burst of
   // events firing faster than React can commit a render — a trackpad delivers many wheel ticks
   // per gesture, a touch pinch many pointermoves per frame — each sees the immediately-preceding
@@ -422,11 +430,13 @@ export function usePanZoom(
       const currentScale = view.k;
       const newScale = computeNewScale(currentScale);
       if (newScale === currentScale) {
+        stopCentering();
         return;
       }
 
       // A wheel/pinch zoom mid-glide takes over from centerOnElement's animation immediately,
       // rather than fighting it over the same panX/panY/zoomScale state.
+      // eslint-disable-next-line react-hooks/immutability -- see minScaleRef comment in fitToFrame
       centerAnimationRef.current = null;
       lastCenterRef.current = null;
 
@@ -438,7 +448,7 @@ export function usePanZoom(
       view.k = newScale;
       scheduleFrame();
     },
-    [viewportRef, scheduleFrame],
+    [viewportRef, scheduleFrame, stopCentering],
   );
 
   // Tracks the ctrl+wheel glide animation started by animateZoomTo below — null when no
@@ -510,6 +520,7 @@ export function usePanZoom(
       const baseScale = inFlight ? inFlight.targetScale : viewRef.current.k;
       const targetScale = computeNewScale(baseScale);
       if (targetScale === baseScale) {
+        stopCentering();
         return;
       }
 
@@ -531,7 +542,7 @@ export function usePanZoom(
         animationFrameIdRef.current = requestAnimationFrame(stepZoomAnimation);
       }
     },
-    [stepZoomAnimation],
+    [stepZoomAnimation, stopCentering],
   );
 
   // Keeps the viewport's current center point fixed on screen when its box is resized (matching
