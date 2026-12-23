@@ -1367,15 +1367,23 @@ describe("usePanZoom", () => {
       expect(result.current.panY).toBeCloseTo(400 - ((220 - before) / 2) * 2);
     });
 
+    type Centered = Awaited<ReturnType<typeof centered>>;
+
+    const press = ({ result, viewport }: Centered) =>
+      result.current.handlePointerDown({
+        pointerId: 1, button: 0, clientX: 10, clientY: 10, pointerType: "mouse",
+        target: viewport, currentTarget: viewport, preventDefault: () => {}, stopPropagation: () => {},
+        nativeEvent: new PointerEvent("pointerdown"),
+      } as unknown as React.PointerEvent);
+
     it.each([
-      ["a zoom", (hook: Awaited<ReturnType<typeof centered>>) => hook.result.current.zoomOut()],
-      ["a drag", (hook: Awaited<ReturnType<typeof centered>>) =>
-        hook.result.current.handlePointerDown({
-          pointerId: 1, button: 0, clientX: 10, clientY: 10, pointerType: "mouse",
-          target: hook.viewport, currentTarget: hook.viewport, preventDefault: () => {}, stopPropagation: () => {},
-          nativeEvent: new PointerEvent("pointerdown"),
-        } as unknown as React.PointerEvent)],
-      ["a fit to a new frame", (hook: Awaited<ReturnType<typeof centered>>) => {
+      ["a zoom", (hook: Centered) => hook.result.current.zoomOut()],
+      ["a drag", (hook: Centered) => {
+        press(hook);
+        window.dispatchEvent(new PointerEvent("pointermove", { pointerId: 1, clientX: 60, clientY: 60 }));
+        window.dispatchEvent(new PointerEvent("pointerup", { pointerId: 1, clientX: 60, clientY: 60 }));
+      }],
+      ["a fit to a new frame", (hook: Centered) => {
         hook.rerender({ revision: 0, frame: "focus" });
         hook.result.current.fitToFrame([hook.content], { silent: true });
       }],
@@ -1388,6 +1396,19 @@ describe("usePanZoom", () => {
       hook.rerender({ revision: 1, frame: "focus" });
       await glide();
       expect(hook.result.current).toMatchObject({ panX, panY, zoomScale });
+    });
+
+    it("still centers after a press that did not move the view", async () => {
+      const hook = await centered();
+      await act(async () => {
+        press(hook);
+        window.dispatchEvent(new PointerEvent("pointerup", { pointerId: 1, clientX: 10, clientY: 10 }));
+      });
+      const before = hook.result.current.panY;
+      hook.inset.current = { bottom: 0 };
+      hook.rerender({ revision: 1, frame: "home" });
+      await glide();
+      expect(hook.result.current.panY).not.toBeCloseTo(before);
     });
   });
 
