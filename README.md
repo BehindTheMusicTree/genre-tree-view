@@ -1,5 +1,7 @@
 # genre-tree-view
 
+> **Archived.** Development moved to [grow-the-music-tree-frontend](https://github.com/BehindTheMusicTree/grow-the-music-tree-frontend), in [`packages/genre-tree-view`](https://github.com/BehindTheMusicTree/grow-the-music-tree-frontend/tree/develop/packages/genre-tree-view). The npm package is no longer published.
+
 [![npm version](https://img.shields.io/github/package-json/v/BehindTheMusicTree/genre-tree-view?filename=packages%2Fgenre-tree-view%2Fpackage.json&label=version)](https://github.com/BehindTheMusicTree/genre-tree-view/pkgs/npm/genre-tree-view)
 
 `@behindthemusictree/genre-tree-view` — a reusable, presentational D3-based tree visualization
