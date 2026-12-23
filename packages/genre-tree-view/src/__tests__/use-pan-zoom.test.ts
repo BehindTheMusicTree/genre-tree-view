@@ -1328,6 +1328,69 @@ describe("usePanZoom", () => {
     document.body.removeChild(element);
   });
 
+  describe("centeringRevision", () => {
+    async function centered() {
+      const viewport = document.createElement("div");
+      const content = document.createElement("div");
+      const element = document.createElement("div");
+      element.id = "node";
+      viewport.append(element);
+      viewport.getBoundingClientRect = () => ({ left: 0, top: 0, width: 400, height: 800 }) as DOMRect;
+      content.getBoundingClientRect = () => ({ left: 0, top: 0, right: 200, bottom: 400, width: 200, height: 400 }) as DOMRect;
+      element.getBoundingClientRect = () => ({ left: 100, top: 200, width: 80, height: 40 }) as DOMRect;
+      const inset = { current: { bottom: 320 } };
+      const centeringInset = () => inset.current;
+      const ref = { current: viewport };
+      const hook = renderHook(
+        ({ revision, frame }) => usePanZoom(ref, undefined, noStage, { centeringInset, centeringRevision: revision, frameKey: frame }),
+        { initialProps: { revision: 0, frame: "home" } },
+      );
+      act(() => hook.result.current.centerOnElement(element, 2));
+      await waitFor(() => expect(hook.result.current.zoomScale).toBe(2));
+      await settle();
+      return { ...hook, viewport, content, inset };
+    }
+
+    const glide = () =>
+      act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 700));
+      });
+
+    it("centers the last centered node again with the current inset", async () => {
+      const { result, rerender, inset } = await centered();
+      const before = result.current.panY;
+      inset.current = { bottom: 0 };
+      rerender({ revision: 1, frame: "home" });
+      await glide();
+      expect(result.current.panY).not.toBeCloseTo(before);
+      // The element rect is static, so its content position is read through the previous view.
+      expect(result.current.panY).toBeCloseTo(400 - ((220 - before) / 2) * 2);
+    });
+
+    it.each([
+      ["a zoom", (hook: Awaited<ReturnType<typeof centered>>) => hook.result.current.zoomOut()],
+      ["a drag", (hook: Awaited<ReturnType<typeof centered>>) =>
+        hook.result.current.handlePointerDown({
+          pointerId: 1, button: 0, clientX: 10, clientY: 10, pointerType: "mouse",
+          target: hook.viewport, currentTarget: hook.viewport, preventDefault: () => {}, stopPropagation: () => {},
+          nativeEvent: new PointerEvent("pointerdown"),
+        } as unknown as React.PointerEvent)],
+      ["a fit to a new frame", (hook: Awaited<ReturnType<typeof centered>>) => {
+        hook.rerender({ revision: 0, frame: "focus" });
+        hook.result.current.fitToFrame([hook.content], { silent: true });
+      }],
+    ])("leaves the view alone after %s", async (_name, move) => {
+      const hook = await centered();
+      await act(async () => move(hook));
+      await glide();
+      const { panX, panY, zoomScale } = hook.result.current;
+      hook.inset.current = { bottom: 0 };
+      hook.rerender({ revision: 1, frame: "focus" });
+      await glide();
+      expect(hook.result.current).toMatchObject({ panX, panY, zoomScale });
+    });
+  });
+
   it("centerOnElement reads a centeringInset that changes after mount", async () => {
     const viewport = document.createElement("div");
     const element = document.createElement("div");

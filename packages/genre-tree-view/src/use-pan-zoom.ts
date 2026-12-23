@@ -57,6 +57,8 @@ export interface UsePanZoomOptions {
   obscuredInset?: ObscuredInset;
   /** See GenreTreeProps.centeringInset. Read when centering, so a change never re-centers. */
   centeringInset?: ObscuredInset | (() => ObscuredInset);
+  /** See GenreTreeProps.centeringRevision. */
+  centeringRevision?: string | number;
   /** Called once per fit solve; the returned function gives the label bounds at a candidate scale. */
   createFitLabels?: (view: PanZoomView, viewport: DOMRect) => ((scale: number) => Box | undefined) | undefined;
   onViewportChange?: (viewport: GenreTreeViewport) => void;
@@ -212,6 +214,7 @@ export function usePanZoom(
   const retryFrameRef = useRef<() => void>(() => {});
   const pendingCenterRef = useRef<(() => void) | null>(null);
   const centerGuardUntilRef = useRef(0);
+  const lastCenterRef = useRef<{ element: Element; targetScale: number; operation: number } | null>(null);
   const centeringInsetRef = useRef(options.centeringInset ?? options.obscuredInset);
   useEffect(() => {
     centeringInsetRef.current = options.centeringInset ?? options.obscuredInset;
@@ -738,6 +741,8 @@ export function usePanZoom(
         return true;
       }
       fittedFrameRef.current = { frame: options.frameKey };
+      // A silent fit moves the view without a new operation, so the last centering no longer describes it.
+      lastCenterRef.current = null;
       const center = pendingCenterRef.current;
       pendingCenterRef.current = null;
       if (silent && center && !defaultViewportRef.current) {
@@ -876,6 +881,7 @@ export function usePanZoom(
         animationFrameIdRef.current = null;
       }
 
+      lastCenterRef.current = { element, targetScale, operation: operationRef.current };
       // eslint-disable-next-line react-hooks/immutability -- see minScaleRef comment in fitToFrame
       centerAnimationRef.current = {
         startPanX: view.x,
@@ -901,6 +907,18 @@ export function usePanZoom(
   useEffect(() => {
     retryFrameRef.current = () => { fitToFrame(frameElementsRef.current, { silent: true }); };
   }, [fitToFrame]);
+
+  const centeringRevisionRef = useRef(options.centeringRevision);
+  useEffect(() => {
+    if (options.centeringRevision === centeringRevisionRef.current) return;
+    centeringRevisionRef.current = options.centeringRevision;
+    const last = lastCenterRef.current;
+    if (!last || last.operation !== operationRef.current) return;
+    const element = last.element.id
+      ? viewportRef.current?.querySelector(`#${CSS.escape(last.element.id)}`)
+      : last.element;
+    centerLatestRef.current(element, last.targetScale);
+  }, [options.centeringRevision, viewportRef]);
 
   // Content gestures stay candidates until movement distinguishes a drag from a tap.
   const lastPointRef = useRef({ x: 0, y: 0 });
