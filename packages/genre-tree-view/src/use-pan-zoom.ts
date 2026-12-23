@@ -353,6 +353,9 @@ export function usePanZoom(
   // pinch as a page scroll.
   const activePointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
 
+  // Set when a gesture changed the view and its commit waits for the pointer's release.
+  const gestureMovedRef = useRef(false);
+
   // Called after every viewRef mutation from an input event: coalesces the DOM write into one
   // rAF and (re)arms the idle timer that commits state once input stops.
   const scheduleFrame = useCallback(() => {
@@ -364,7 +367,11 @@ export function usePanZoom(
     }
     // Drag/pinch commit on pointerup: an idle commit mid-drag (a pause while aiming) would re-render,
     // and relayout labels.
-    if (activePointersRef.current.size > 0) return;
+    if (activePointersRef.current.size > 0) {
+      // Release commits it, even if the pointer never moves (a wheel zoom under a held button).
+      gestureMovedRef.current = true;
+      return;
+    }
     if (settleTimerRef.current !== null) clearTimeout(settleTimerRef.current);
     settleTimerRef.current = setTimeout(commitView, PAN_ZOOM_SETTLE_MS);
   }, [writeStage, commitView]);
@@ -939,7 +946,6 @@ export function usePanZoom(
   // Content gestures stay candidates until movement distinguishes a drag from a tap.
   const lastPointRef = useRef({ x: 0, y: 0 });
   const candidatePointersRef = useRef(new Set<number>());
-  const gestureMovedRef = useRef(false);
   const suppressActivationRef = useRef(false);
   useEffect(() => {
     const viewport = viewportElement;

@@ -575,9 +575,10 @@ describe("usePanZoom", () => {
   });
 
   it.each([
-    { input: "trackpad", deltaY: -2 },
-    { input: "mouse wheel", deltaY: -100.006103515625 },
-  ])("a $input zoom past the scale limit cancels a running centering", async ({ deltaY }) => {
+    { input: "trackpad", deltaY: -2, held: false },
+    { input: "mouse wheel", deltaY: -100.006103515625, held: false },
+    { input: "trackpad (pointer held still)", deltaY: -2, held: true },
+  ])("a $input zoom past the scale limit cancels a running centering", async ({ deltaY, held }) => {
     const viewport = document.createElement("div");
     const element = document.createElement("div");
     const stage = document.createElement("div");
@@ -594,9 +595,19 @@ describe("usePanZoom", () => {
     // At the maximum scale, this second centering only pans.
     act(() => result.current.centerOnElement(element, ZOOM_MAX_SCALE));
     await nextFrame();
+    if (held) {
+      act(() => {
+        result.current.handlePointerDown({ pointerId: 1, button: 0, clientX: 0, clientY: 0, target: viewport, preventDefault: () => {} } as unknown as React.PointerEvent);
+      });
+    }
     act(() => {
       viewport.dispatchEvent(new WheelEvent("wheel", { deltaY, clientX: 50, clientY: 50, bubbles: true, cancelable: true }));
     });
+    if (held) {
+      act(() => {
+        window.dispatchEvent(new PointerEvent("pointerup", { pointerId: 1 }));
+      });
+    }
     await settle();
     const { panX, panY } = result.current;
     // Longer than the centering animation, so a surviving one would have moved the view.
